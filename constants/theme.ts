@@ -1,0 +1,27 @@
+export const theme = {
+  colors: {
+    primary: "#C95516",
+    primarySoft: "#FFF0E3",
+    brown: "#503326",
+    brownSoft: "#E8DCD1",
+    background: "#FBF7EF",
+    surface: "#FFFFFF",
+    text: "#251D18",
+    subtle: "#756658",
+    border: "#EDE2D5",
+    gold: "#E8B653",
+    success: "#187847",
+    successSoft: "#EAF5EE",
+    danger: "#B43832",
+    dangerSoft: "#FDEDE9",
+    overlay: "rgba(45,25,14,0.53)",
+    muted: "#F2ECE2",
+  },
+  spacing: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 },
+  radius: { sm: 12, md: 20, lg: 28, pill: 100 },
+  fonts: {
+    regular: "Tajawal_400Regular",
+    medium: "Tajawal_500Medium",
+    bold: "Tajawal_700Bold",
+  },
+};

@@ -1,0 +1,29 @@
+import { useEffect, useMemo, useState } from "react";
+import { useEvaluations } from "@/hooks/useEvaluations";
+import { scoreEvents } from "@/services/evaluationService";
+import { western } from "@/services/quranService";
+export function useEvaluationReview() {
+  const e = useEvaluations();
+  const [tajweed, setTajweed] = useState("");
+  const [reason, setReason] = useState("");
+  useEffect(() => {
+    setTajweed(
+      e.active?.evaluation.tajweed_score === null ||
+        e.active?.evaluation.tajweed_score === undefined
+        ? ""
+        : String(e.active.evaluation.tajweed_score),
+    );
+    setReason("");
+  }, [e.active?.evaluation.id, e.correction]);
+  const totals = useMemo(
+    () => scoreEvents(e.events, e.active?.evaluation.initial_score ?? 20),
+    [e.events, e.active?.evaluation.initial_score],
+  );
+  return {
+    tajweed,
+    setTajweed: (value: string) => setTajweed(western(value)),
+    reason,
+    setReason,
+    totals,
+  };
+}
