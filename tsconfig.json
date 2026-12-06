@@ -3,24 +3,14 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": [
-    "app/**/*.ts",
-    "app/**/*.tsx",
-    "components/**/*.ts",
-    "components/**/*.tsx",
-    "constants/**/*.ts",
-    "contexts/**/*.ts",
-    "contexts/**/*.tsx",
-    "hooks/**/*.ts",
-    "hooks/**/*.tsx",
-    "services/**/*.ts",
-    "template/**/*.ts",
-    "template/**/*.tsx",
+    "src/**/*.ts",
+    "src/**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ],
-  "exclude": ["src", "supabase"]
+  "exclude": ["supabase"]
 }

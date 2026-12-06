@@ -5,7 +5,7 @@
 Construire et terminer l'application mobile arabe RTL « الإملاء القرآنية – جامع
 الاستقامة بمساكن » pour la gestion des élèves, حلقات القرآن, حضور, حفظ,
 évaluations du Coran, concours et suivi des parents. La source fonctionnelle
-complète est [docs/Prompt_user_requirents.md](./docs/Prompt_user_requirents.md).
+complète est [docs/Prompt_user_requirements.md](./docs/Prompt_user_requirements.md).
 L'état technique vérifié et les décisions déjà prises sont décrits dans
 [docs/implementation.md](./docs/implementation.md).
 
@@ -15,20 +15,34 @@ signalée explicitement.
 
 ## Architecture actuelle
 
-- Expo SDK 53, React Native 0.79, TypeScript strict et Expo Router.
-- Les routes sont dans [app/](./app/), les écrans dans
-  [components/feature/](./components/feature/), les composants partagés dans
-  [components/ui/](./components/ui/) et la mise en page dans
-  [components/layout/](./components/layout/).
-- Les contextes sont [contexts/](./contexts/), les hooks dans [hooks/](./hooks/)
-  et l'accès métier Supabase dans [services/](./services/).
-- Le client et l'authentification partagés sont dans [template/](./template/).
-  Utiliser `getSupabaseClient` et les services existants plutôt que créer un
-  second client.
+- Expo SDK 58, React Native 0.88, TypeScript strict et Expo Router.
+- Le code client actif est dans [src/](./src/). La nomenclature décrit la
+  responsabilité du dossier, pas l'historique du projet :
+
+| Dossier | Responsabilité |
+| --- | --- |
+| [src/app/](./src/app/) | Routes Expo Router uniquement (layouts et `default export`), sans logique métier. |
+| [src/features/](./src/features/) | Une verticale métier complète par dossier (`evaluations`, `students`, `attendance`…), avec ses `components/`, `hooks/`, `context/` et `services/` privés. |
+| [src/components/ui/](./src/components/ui/) | Design system réutilisable, sans métier et sans Supabase (`Button`, `Card`, `Field`, `ChoicePicker`). |
+| [src/components/layout/](./src/components/layout/) | Coquille d'écran commune (`Screen`). |
+| [src/shared/feedback/](./src/shared/feedback/) | Alertes et toasts partagés (ancien `template/ui`). |
+| [src/infrastructure/supabase/](./src/infrastructure/supabase/) | Client et configuration Supabase uniques (ancien `template/core`). |
+| [src/infrastructure/auth/](./src/infrastructure/auth/) | Session, `useAuth`, `AuthProvider`, `AuthRouter` (ancien `template/auth`). |
+| [src/contexts/](./src/contexts/), [src/hooks/](./src/hooks/), [src/services/](./src/services/) | Uniquement ce qui est global à plusieurs verticales (`QuranContext`, `useQuran`, `quranService`). |
+
+- Règle de placement : un fichier utilisé par une seule verticale va dans
+  `src/features/<domaine>/` ; utilisé par plusieurs verticales, il va dans
+  `src/shared/` ; s'il parle à Supabase ou à l'authentification, il va dans
+  `src/infrastructure/` ; s'il dessine sans métier, il va dans `src/components/`.
+- Le dossier `template/` n'existe plus : son nom décrivait un point de départ,
+  pas une couche technique. `components/feature/evaluation` n'existe plus non
+  plus : tout le module d'évaluation est dans `src/features/evaluations/`.
+- Utiliser `getSupabaseClient` depuis `src/infrastructure/supabase` et les
+  services existants plutôt que créer un second client.
 - Les fonctions serveur Supabase sont dans [supabase/functions/](./supabase/functions/).
   La CLI Supabase déploie exclusivement ce dossier.
-- [src/](./src/) contient une ancienne surface web parallèle. Ne pas y ajouter
-  de logique Expo Router sans décision explicite.
+- Les fichiers de configuration et les outils de développement restent à la
+  racine. Expo Router détecte automatiquement [src/app/](./src/app/).
 
 ## Règles fonctionnelles non négociables
 
@@ -56,32 +70,11 @@ signalée explicitement.
   sont destinées aux valeurs publiques du client; les secrets restent dans les
   Edge Functions.
 
-## Bloqueurs actuels pour Expo Go
+## Publication et configuration
 
-À corriger avant de demander une visualisation :
-
-1. Aucun logo PNG validé n'a été fourni. Les références inexistantes au logo ont
-   été retirées de `app.json` afin de permettre le démarrage Expo; ajouter un
-   vrai logo fourni/validé avant la publication, sans inventer l'identité
-   visuelle.
-2. `app/_layout.tsx` et `app/index.tsx` utilisent la route `welcome`, alors que
-   le fichier est actuellement nommé `app/welocme.tsx`. Corriger le nom du
-   fichier ou toutes les routes de façon cohérente.
-3. La route `app/notification.tsx` importe `@/components/feature/NotificationsScreen`,
-   mais le composant existant est dans `NotificationScreen.tsx`. Corriger le
-   nom et conserver un `default export` de route.
-4. Plusieurs écrans importent `@/components/layout/Screen`, tandis que le fichier
-   est `components/layout/screen.tsx`. Uniformiser la casse pour rester
-   portable hors Windows.
-5. `app/_layout.tsx` importe `@expo-google-fonts/tajawal`, mais ce paquet n'est
-   pas présent dans `package.json`. Ajouter la dépendance avec le gestionnaire
-   utilisé et régénérer le lockfile, ou remplacer l'import par une police
-   réellement disponible. Ne pas contourner l'erreur par `any`.
-6. Installer les dépendances depuis `pnpm-lock.yaml` avant validation. Les
-   commandes de validation échouent actuellement car `eslint` et TypeScript
-   locaux ne sont pas installés.
-7. Vérifier que `.env` contient réellement une URL Supabase et une clé anon
-   valides dans l'environnement Expo Go. Ne jamais committer une clé secrète.
+- Garder les secrets exclusivement côté serveur; ne jamais committer `.env`.
+- Appliquer les migrations et déployer les fonctions de `supabase/` avant de
+  valider les parcours connectés sur Expo Go.
 
 ## Fonctionnalités restant à implémenter
 
@@ -105,7 +98,7 @@ Implémenter par verticales complètes (base de données/RLS, service, hook,
 
 ## Commandes de développement
 
-Depuis la racine :
+Depuis la racine (les sources Expo Router sont dans `src/`) :
 
 ```powershell
 pnpm install
