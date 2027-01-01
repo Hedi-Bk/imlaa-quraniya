@@ -11,8 +11,9 @@ import {
   Section,
 } from "@/components/ui/Primitives";
 import { useQuran } from "@/hooks/useQuran";
-import { useAlert } from "@/shared/feedback";
+import { emitToast, useAlert } from "@/shared/feedback";
 import { approveAttendance, today, dateLabel } from "@/services/quranService";
+import { dispatchPushNotifications } from "@/infrastructure/push/pushService";
 import { theme as t } from "@/constants/theme";
 export function AttendanceScreen() {
   const q = useQuran();
@@ -23,6 +24,8 @@ export function AttendanceScreen() {
   const [history, setHistory] = useState(false);
   const parent = q.membership?.role === "guardian";
   const gid = groupId || q.groups[0]?.id || "";
+  const [parentStudentId, setParentStudentId] = useState("all");
+  const [parentDate, setParentDate] = useState("all");
   useEffect(() => setAbsent([]), [gid, date]);
   const approved = q.sessions.find(
     (s) =>
@@ -35,7 +38,55 @@ export function AttendanceScreen() {
   const records = q.attendance.filter((a) =>
     q.sessions.some((s) => s.id === a.session_id && s.status === "approved"),
   );
+  const linkedStudentIds = useMemo(
+    () =>
+      new Set(
+        q.links
+          .filter((link) => link.guardian_id === q.membership?.user_id)
+          .map((link) => link.student_id),
+      ),
+    [q.links, q.membership?.user_id],
+  );
+  const parentStudents = useMemo(
+    () =>
+      q.students.filter(
+        (student) => !student.archived && linkedStudentIds.has(student.id),
+      ),
+    [q.students, linkedStudentIds],
+  );
+  const parentRecords = useMemo(() => {
+    const linkedSessions = q.sessions.filter(
+      (session) =>
+        session.status === "approved" &&
+        (parentDate === "all" || session.session_date === parentDate),
+    );
+    return records.filter(
+      (record) =>
+        linkedStudentIds.has(record.student_id) &&
+        (parentStudentId === "all" ||
+          record.student_id === parentStudentId) &&
+        linkedSessions.some((session) => session.id === record.session_id),
+    );
+  }, [
+    records,
+    q.sessions,
+    linkedStudentIds,
+    parentStudentId,
+    parentDate,
+  ]);
+  const parentDates = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          q.sessions
+            .filter((session) => session.status === "approved")
+            .map((session) => session.session_date),
+        ),
+      ).sort((a, b) => b.localeCompare(a)),
+    [q.sessions],
+  );
   const visibleHistory = parent || history;
+  const historyData = parent ? parentRecords : records;
   return (
     <Screen
       title="الحضور والغياب"
@@ -43,7 +94,7 @@ export function AttendanceScreen() {
       scroll={false}
     >
       <FlatList
-        data={visibleHistory ? records : students}
+        data={visibleHistory ? historyData : students}
         keyExtractor={(item: any) =>
           visibleHistory ? `${item.session_id}:${item.student_id}` : item.id
         }
@@ -136,15 +187,41 @@ export function AttendanceScreen() {
                           onPress={() =>
                             showAlert(
                               "اعتماد الحضور",
-                              "ستُحفظ الحصة وتُنشأ إشعارات داخل التطبيق للأولياء المرتبطين بالتلاميذ الغائبين.",
+                              "ستُحفظ الحصة وتُرسل إشعارات الحضور والغياب إلى أولياء التلاميذ المرتبطين.",
                               [
                                 { text: "مراجعة", style: "cancel" },
                                 {
                                   text: "اعتماد",
                                   onPress: () => {
-                                    void q.run(() =>
-                                      approveAttendance(gid, date, absent),
-                                    );
+                                    void (async () => {
+                                      let notificationIds: string[] = [];
+                                      const saved = await q.run(async () => {
+                                        notificationIds =
+                                          await approveAttendance(
+                                            gid,
+                                            date,
+                                            absent,
+                                          );
+                                      });
+                                      if (!saved || !notificationIds.length)
+                                        return;
+                                      try {
+                                        const result =
+                                          await dispatchPushNotifications(
+                                            notificationIds,
+                                          );
+                                        if (result.pending)
+                                          emitToast(
+                                            "تم اعتماد الحضور؛ حُفظت بعض الإشعارات لإعادة المحاولة عند توفر جهاز الولي.",
+                                            "error",
+                                          );
+                                      } catch {
+                                        emitToast(
+                                          "تم اعتماد الحضور، لكن تعذر بدء الإشعار الفوري. بقيت الإشعارات محفوظة لإعادة المحاولة.",
+                                          "error",
+                                        );
+                                      }
+                                    })();
                                   },
                                 },
                               ],
@@ -157,18 +234,83 @@ export function AttendanceScreen() {
                 ) : null}
               </>
             ) : (
-              <Card>
-                <Copy bold size={23}>
-                  ملخص الحضور
-                </Copy>
-                <Copy>
-                  {records.filter((a) => !a.absent).length} حضور ·{" "}
-                  {records.filter((a) => a.absent).length} غياب
-                </Copy>
-                <Copy color={t.colors.subtle}>
-                  تظهر الحصص المعتمدة لأبنائك فقط.
-                </Copy>
-              </Card>
+              <>
+                <Card>
+                  <Copy bold size={23}>
+                    ملخص الحضور
+                  </Copy>
+                  <Copy>
+                    {parentRecords.filter((a) => !a.absent).length} حضور ·{" "}
+                    {parentRecords.filter((a) => a.absent).length} غياب
+                  </Copy>
+                  <Copy color={t.colors.subtle}>
+                    تظهر الحصص المعتمدة لأبنائك فقط.
+                  </Copy>
+                </Card>
+                {parentStudents.length > 1 ? (
+                  <View style={styles.parentFilters}>
+                    <Copy bold>الابن</Copy>
+                    <View style={styles.chipWrap}>
+                      {[
+                        { id: "all", full_name: "كل الأبناء" },
+                        ...parentStudents,
+                      ].map((student) => (
+                        <Pressable
+                          key={student.id}
+                          accessibilityRole="button"
+                          accessibilityState={{
+                            selected: parentStudentId === student.id,
+                          }}
+                          onPress={() => setParentStudentId(student.id)}
+                          style={[
+                            styles.chip,
+                            parentStudentId === student.id
+                              ? styles.active
+                              : null,
+                          ]}
+                        >
+                          <Copy
+                            color={
+                              parentStudentId === student.id
+                                ? t.colors.surface
+                                : t.colors.brown
+                            }
+                          >
+                            {student.full_name}
+                          </Copy>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+                <View style={styles.parentFilters}>
+                  <Copy bold>التاريخ</Copy>
+                  <View style={styles.chipWrap}>
+                    {["all", ...parentDates].map((value) => (
+                      <Pressable
+                        key={value}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: parentDate === value }}
+                        onPress={() => setParentDate(value)}
+                        style={[
+                          styles.chip,
+                          parentDate === value ? styles.active : null,
+                        ]}
+                      >
+                        <Copy
+                          color={
+                            parentDate === value
+                              ? t.colors.surface
+                              : t.colors.brown
+                          }
+                        >
+                          {value === "all" ? "كل التواريخ" : dateLabel(value)}
+                        </Copy>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              </>
             )}
             <Section
               title={
@@ -296,6 +438,7 @@ const styles = StyleSheet.create({
   header: { gap: 16, paddingBottom: 16 },
   modes: { flexDirection: "row-reverse", gap: 8 },
   chipWrap: { minHeight: 48 },
+  parentFilters: { gap: 8 },
   chips: { gap: 8, alignItems: "center" },
   chip: {
     height: 44,

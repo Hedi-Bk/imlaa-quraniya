@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Feather } from "@expo/vector-icons";
 import { Button, Card, Copy, Field, Section } from "@/components/ui/Primitives";
 import { useQuran } from "@/hooks/useQuran";
+import { useAlert } from "@/shared/feedback";
 import {
   createAssistant,
+  deleteAssistant,
   saveAssistantPermissions,
+  updateAssistant,
   type Assistant,
 } from "@/services/quranService";
 import { theme as t } from "@/constants/theme";
@@ -29,15 +33,24 @@ const emptyPermissions: Assistant["permissions"] = {
 
 export function AssistantManagement() {
   const q = useQuran();
+  const { showAlert } = useAlert();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [selected, setSelected] = useState<Assistant | null>(null);
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
+  const [profilePassword, setProfilePassword] = useState("");
   const [permissions, setPermissions] = useState(emptyPermissions);
   const [groupIds, setGroupIds] = useState<string[]>([]);
 
   function edit(assistant: Assistant) {
     setSelected(assistant);
+    setProfileEditing(false);
+    setProfileName(assistant.display_name);
+    setProfileEmail(assistant.email ?? "");
+    setProfilePassword("");
     setPermissions({ ...assistant.permissions });
     setGroupIds([...assistant.group_ids]);
   }
@@ -49,6 +62,15 @@ export function AssistantManagement() {
       current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
     );
   }
+  const canCreate =
+    displayName.trim().length > 0 &&
+    /^\S+@\S+\.\S+$/.test(email.trim()) &&
+    password.length >= 8;
+  const canUpdateProfile =
+    profileName.trim().length > 0 &&
+    /^\S+@\S+\.\S+$/.test(profileEmail.trim()) &&
+    (!profilePassword || profilePassword.length >= 8);
+
   return (
     <>
       <Section title="إدارة الأئمة المساعدين" />
@@ -74,6 +96,7 @@ export function AssistantManagement() {
           label="إنشاء الحساب"
           icon="user-plus"
           loading={q.busy}
+          disabled={!canCreate}
           onPress={() =>
             void q.run(async () => {
               await createAssistant({ email, password, displayName });
@@ -89,12 +112,108 @@ export function AssistantManagement() {
       </Card>
       {q.assistants.map((assistant) => (
         <Card key={assistant.user_id}>
-          <Pressable onPress={() => edit(assistant)}>
-            <Copy bold size={19}>{assistant.display_name}</Copy>
-            <Copy size={14} color={t.colors.subtle}>{assistant.phone || "حساب بالبريد الإلكتروني"}</Copy>
-          </Pressable>
+          <View style={styles.assistantHeader}>
+            <Pressable
+              onPress={() => edit(assistant)}
+              style={styles.assistantIdentity}
+            >
+              <View style={styles.avatar}>
+                <Copy bold size={19} color={t.colors.primary}>
+                  {assistant.display_name.trim().charAt(0) || "م"}
+                </Copy>
+              </View>
+              <View style={styles.flex}>
+                <Copy bold size={19}>{assistant.display_name}</Copy>
+                <Copy size={13} color={t.colors.subtle}>
+                  {assistant.email || assistant.phone || "حساب إمام مساعد"}
+                </Copy>
+              </View>
+            </Pressable>
+            <View style={styles.actions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="تعديل الحساب"
+                onPress={() => {
+                  edit(assistant);
+                  setProfileEditing(true);
+                }}
+                style={styles.iconButton}
+              >
+                <Feather name="edit-3" size={18} color={t.colors.primary} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="حذف الحساب"
+                onPress={() =>
+                  showAlert(
+                    "حذف حساب الإمام المساعد؟",
+                    `سيتم حذف حساب ${assistant.display_name} وصلاحياته نهائيًا.`,
+                    [
+                      { text: "إلغاء", style: "cancel" },
+                      {
+                        text: "حذف",
+                        style: "destructive",
+                        onPress: () =>
+                          void q.run(async () => {
+                            await deleteAssistant(assistant.user_id);
+                            setSelected((current) =>
+                              current?.user_id === assistant.user_id ? null : current,
+                            );
+                          }),
+                      },
+                    ],
+                  )
+                }
+                style={styles.iconButtonDanger}
+              >
+                <Feather name="trash-2" size={18} color={t.colors.danger} />
+              </Pressable>
+            </View>
+          </View>
           {selected?.user_id === assistant.user_id ? (
             <>
+              {profileEditing ? (
+                <View style={styles.profileEditor}>
+                  <Copy bold>بيانات الحساب</Copy>
+                  <Field
+                    label="الاسم"
+                    value={profileName}
+                    onChangeText={setProfileName}
+                  />
+                  <Field
+                    label="البريد الإلكتروني"
+                    value={profileEmail}
+                    onChangeText={setProfileEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    style={styles.ltr}
+                  />
+                  <Field
+                    label="كلمة سر جديدة"
+                    hint="اتركها فارغة للإبقاء على كلمة السر الحالية."
+                    value={profilePassword}
+                    onChangeText={setProfilePassword}
+                    secureTextEntry
+                    style={styles.ltr}
+                  />
+                  <Button
+                    label="حفظ بيانات الحساب"
+                    icon="save"
+                    loading={q.busy}
+                    disabled={!canUpdateProfile}
+                    onPress={() =>
+                      void q.run(async () => {
+                        await updateAssistant(assistant.user_id, {
+                          displayName: profileName,
+                          email: profileEmail,
+                          password: profilePassword,
+                        });
+                        setProfileEditing(false);
+                      })
+                    }
+                  />
+                </View>
+              ) : null}
               <Copy bold>الصلاحيات</Copy>
               {(Object.keys(permissionLabels) as PermissionKey[]).map((key) => (
                 <View key={key} style={styles.row}>
@@ -148,6 +267,51 @@ const styles = StyleSheet.create({
   ltr: { textAlign: "left", writingDirection: "ltr" },
   row: { flexDirection: "row-reverse", alignItems: "center", gap: 12 },
   flex: { flex: 1 },
+  assistantHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 10,
+  },
+  assistantIdentity: {
+    flex: 1,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 10,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: t.colors.primarySoft,
+  },
+  actions: {
+    flexDirection: "row-reverse",
+    gap: 8,
+  },
+  iconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: t.colors.primarySoft,
+  },
+  iconButtonDanger: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: t.colors.dangerSoft,
+  },
+  profileEditor: {
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border,
+  },
   groups: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
   group: {
     borderWidth: 1,

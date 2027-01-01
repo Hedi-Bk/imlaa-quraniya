@@ -1,18 +1,34 @@
-import { View, FlatList, StyleSheet } from "react-native";
+import { View, FlatList, Pressable, StyleSheet } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { Screen } from "@/components/layout/Screen";
 import { Button, Card, Copy, Empty } from "@/components/ui/Primitives";
 import { useQuran } from "@/hooks/useQuran";
 import { dateLabel } from "@/services/quranService";
+import { setNotificationRead } from "@/features/notifications/services/notificationService";
 import { theme as t } from "@/constants/theme";
 export function NotificationsScreen() {
   const q = useQuran();
   const router = useRouter();
+  if (q.membership && q.membership.role !== "guardian") {
+    return <Redirect href="/(tabs)" />;
+  }
+  const unreadCount = q.notices.filter((notice) => !notice.read_at).length;
+  async function toggleRead(notificationId: string, isRead: boolean) {
+    await q.run(() => setNotificationRead(notificationId, isRead));
+  }
+  async function openNotice(notification: (typeof q.notices)[number]) {
+    if (!notification.read_at)
+      await q.run(() => setNotificationRead(notification.id, true));
+    if (notification.category === "evaluation")
+      router.push({ pathname: "/evaluation", params: { view: "archive" } });
+    else if (notification.category === "attendance")
+      router.push("/(tabs)/attendance");
+  }
   return (
     <Screen
       title="الإشعارات"
-      subtitle="أحداث فعلية من الحلقة إلى الأسرة"
+      subtitle={`${unreadCount} إشعارات غير مقروءة`}
       scroll={false}
     >
       <FlatList
@@ -24,8 +40,8 @@ export function NotificationsScreen() {
           <View style={styles.info}>
             <Feather name="info" color={t.colors.primary} size={19} />
             <Copy size={14} color={t.colors.subtle} style={styles.flex}>
-              الإشعارات داخل التطبيق مفعّلة للغياب وبرامج الحفظ واعتماد نتائج
-              التقييم وتصحيحها. الإشعارات الفورية خارج التطبيق لم تُفعّل بعد.
+              تظهر هنا إشعارات الحضور ونتائج التقييم. يتطلب التنبيه على الهاتف
+              إذن الإشعارات وإعداد مشروع EAS وبيانات المنصة.
             </Copy>
           </View>
         }
@@ -39,22 +55,60 @@ export function NotificationsScreen() {
         ItemSeparatorComponent={() => <View style={styles.spacer} />}
         renderItem={({ item }) => (
           <Card>
-            <Copy bold size={21}>
-              {item.title}
-            </Copy>
+            <View style={styles.noticeHeader}>
+              <Copy bold size={21} style={styles.flex}>
+                {item.title}
+              </Copy>
+              <View
+                style={[
+                  styles.readBadge,
+                  item.read_at ? styles.read : styles.unread,
+                ]}
+              >
+                <Copy
+                  bold
+                  size={12}
+                  color={item.read_at ? t.colors.subtle : t.colors.primary}
+                >
+                  {item.read_at ? "مقروء" : "جديد"}
+                </Copy>
+              </View>
+            </View>
             <Copy>{item.message}</Copy>
-            {item.title === "نتيجة تقييم جديدة" ||
-            item.title === "تعديل نتيجة تقييم" ? (
-              <Button
-                label="عرض تقييمات الأبناء"
-                tone="secondary"
-                onPress={() =>
-                  router.push({
-                    pathname: "/evaluation",
-                    params: { view: "archive" },
-                  })
-                }
-              />
+            {item.category === "evaluation" ||
+            item.category === "attendance" ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void openNotice(item)}
+                style={styles.compactAction}
+              >
+                <Feather
+                  name={item.category === "evaluation" ? "book-open" : "calendar"}
+                  size={15}
+                  color={t.colors.primary}
+                />
+                <Copy bold size={13} color={t.colors.primary}>
+                  {item.category === "evaluation"
+                    ? "عرض تقييمات الأبناء"
+                    : "عرض سجل الحضور"}
+                </Copy>
+              </Pressable>
+            ) : null}
+            {item.recipient_id ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void toggleRead(item.id, !item.read_at)}
+                style={styles.compactAction}
+              >
+                <Feather
+                  name={item.read_at ? "mail" : "eye"}
+                  size={15}
+                  color={t.colors.brown}
+                />
+                <Copy bold size={13} color={t.colors.brown}>
+                  {item.read_at ? "تحديد كغير مقروء" : "تحديد كمقروء"}
+                </Copy>
+              </Pressable>
             ) : null}
             <Copy size={13} color={t.colors.subtle}>
               {dateLabel(item.created_at)} · {item.created_at.slice(11, 16)} UTC
@@ -76,5 +130,27 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   flex: { flex: 1 },
+  noticeHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+  },
+  readBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
+  unread: { backgroundColor: t.colors.primarySoft },
+  read: { backgroundColor: t.colors.muted },
+  compactAction: {
+    alignSelf: "flex-start",
+    minHeight: 36,
+    marginTop: 8,
+    marginLeft: 8,
+    paddingHorizontal: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surface,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+  },
   spacer: { height: 12 },
 });

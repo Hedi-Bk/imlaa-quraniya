@@ -94,14 +94,16 @@ export function Screen({
                   >
                     <Feather name="settings" size={20} color={t.colors.brown} />
                   </Pressable>
-                  <Pressable
-                    accessibilityLabel="الإشعارات"
-                    accessibilityRole="button"
-                    onPress={() => router.push("/notifications")}
-                    style={styles.iconButton}
-                  >
-                    <Feather name="bell" size={20} color={t.colors.brown} />
-                  </Pressable>
+                  {q.membership?.role === "guardian" ? (
+                    <Pressable
+                      accessibilityLabel="الإشعارات"
+                      accessibilityRole="button"
+                      onPress={() => router.push("/notifications")}
+                      style={styles.iconButton}
+                    >
+                      <Feather name="bell" size={20} color={t.colors.brown} />
+                    </Pressable>
+                  ) : null}
                 </>
               ) : null}
             </View>

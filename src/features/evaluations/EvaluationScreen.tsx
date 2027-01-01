@@ -63,21 +63,20 @@ export function EvaluationScreen() {
       title="تقييم القرآن الكريم"
       subtitle="قالون عن نافع · الحفظ والتجويد مستقلان"
       scroll={false}
-      showHeader={false}
+      showHeader={parent}
+      showHeaderActions={parent}
       safeEdges={["bottom", "left", "right"]}
     >
       <ErrorBox message={e.error} />
-      {!reading && !detail ? (
+      {!parent && !reading && !detail ? (
         <View style={styles.tabs}>
-          {!parent ? (
-            <Tab
-              label="تقييم جديد"
-              selected={workspace === "setup"}
-              onPress={() => setWorkspace("setup")}
-            />
-          ) : null}
           <Tab
-            label={parent ? "نتائج أبنائي" : "الأرشيف"}
+            label="تقييم جديد"
+            selected={workspace === "setup"}
+            onPress={() => setWorkspace("setup")}
+          />
+          <Tab
+            label="الأرشيف"
             selected={workspace === "archive"}
             onPress={() => setWorkspace("archive")}
           />

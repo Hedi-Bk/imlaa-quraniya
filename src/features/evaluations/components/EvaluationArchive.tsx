@@ -22,6 +22,30 @@ const statuses = [
   { value: "approved", label: "معتمد" },
   { value: "amended", label: "معدّل" },
 ] as const;
+const arabicMonths = [
+  "جانفي",
+  "فيفري",
+  "مارس",
+  "أفريل",
+  "ماي",
+  "جوان",
+  "جويلية",
+  "أوت",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
+function monthLabel(value: string) {
+  const [year, month] = value.split("-");
+  const index = Number(month) - 1;
+  return `${arabicMonths[index] ?? month} ${westernYear(year)}`;
+}
+function westernYear(value: string) {
+  return value.replace(/[٠-٩]/g, (digit) =>
+    String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)),
+  );
+}
 export const EvaluationArchive = memo(function EvaluationArchive({
   onOpen,
 }: EvaluationArchiveProps) {
@@ -30,16 +54,45 @@ export const EvaluationArchive = memo(function EvaluationArchive({
   const f = useEvaluationArchive();
   const insets = useSafeAreaInsets();
   const parent = q.membership?.role === "guardian";
+  const linkedStudentIds = useMemo(
+    () =>
+      new Set(
+        q.links
+          .filter((link) => link.guardian_id === q.membership?.user_id)
+          .map((link) => link.student_id),
+      ),
+    [q.links, q.membership?.user_id],
+  );
+  const linkedChildren = useMemo(
+    () => q.students.filter((student) => linkedStudentIds.has(student.id)),
+    [q.students, linkedStudentIds],
+  );
   const children = useMemo(
     () => [
       {
         value: "all",
         label: parent ? "جميع أبنائي" : "جميع التلاميذ المتاحين",
       },
-      ...q.students.map((s) => ({ value: s.id, label: s.full_name })),
+      ...linkedChildren.map((s) => ({ value: s.id, label: s.full_name })),
     ],
-    [q.students, parent],
+    [linkedChildren, parent],
   );
+  const monthOptions = useMemo(() => {
+    const months = Array.from(
+      new Set(
+        e.records
+          .filter((record) =>
+            linkedStudentIds.has(record.student_id),
+          )
+          .map((record) => record.session_date.slice(0, 7))
+          .filter(Boolean),
+      ),
+    ).sort((a, b) => b.localeCompare(a));
+    return [
+      { value: "all", label: "كل الشهور" },
+      ...months.map((value) => ({ value, label: monthLabel(value) })),
+    ];
+  }, [e.records, linkedStudentIds]);
   return (
     <FlatList
       style={styles.flex}
@@ -65,50 +118,115 @@ export const EvaluationArchive = memo(function EvaluationArchive({
                 ? "نتائج أبنائك فقط؛ لا تظهر المسودات أو بيانات أطفال آخرين."
                 : "مسودات قابلة للاستئناف ونتائج معتمدة وتصحيحات موثقة."}
             </Copy>
-            <Field
-              label="بحث بالاسم أو السورة أو الإمام أو التاريخ"
-              placeholder="اسم التلميذ أو YYYY-MM-DD"
-              value={f.search}
-              onChangeText={f.setSearch}
-            />
-            <ChoicePicker
-              label={parent ? "الابن" : "التلميذ"}
-              value={f.studentId}
-              choices={children}
-              onChange={f.setStudentId}
-            />
-            <View style={styles.rail}>
-              <FlatList
-                horizontal
-                data={statuses.filter((s) => !parent || s.value !== "draft")}
-                keyExtractor={(s) => s.value}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chips}
-                renderItem={({ item }) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: f.status === item.value }}
-                    onPress={() => f.setStatus(item.value)}
-                    style={({ pressed }) => [
-                      styles.chip,
-                      f.status === item.value ? styles.selected : null,
-                      { opacity: pressed ? 0.7 : 1 },
-                    ]}
-                  >
-                    <Copy
-                      bold
-                      color={
-                        f.status === item.value
-                          ? t.colors.surface
-                          : t.colors.brown
-                      }
+            {parent ? (
+              <>
+                <Copy bold>الابن</Copy>
+                <View style={styles.filterRail}>
+                  {[
+                    { value: "all", label: "كل الأبناء" },
+                    ...linkedChildren.map((child) => ({
+                      value: child.id,
+                      label: child.full_name,
+                    })),
+                  ].map((choice) => (
+                    <Pressable
+                      key={choice.value}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: f.studentId === choice.value }}
+                      onPress={() => f.setStudentId(choice.value)}
+                      style={[
+                        styles.chip,
+                        f.studentId === choice.value ? styles.selected : null,
+                      ]}
                     >
-                      {item.label}
-                    </Copy>
-                  </Pressable>
-                )}
-              />
-            </View>
+                      <Copy
+                        bold
+                        color={
+                          f.studentId === choice.value
+                            ? t.colors.surface
+                            : t.colors.brown
+                        }
+                      >
+                        {choice.label}
+                      </Copy>
+                    </Pressable>
+                  ))}
+                </View>
+                <Copy bold>الشهر</Copy>
+                <View style={styles.filterRail}>
+                  {monthOptions.map((choice) => (
+                    <Pressable
+                      key={choice.value}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: f.month === choice.value }}
+                      onPress={() => f.setMonth(choice.value)}
+                      style={[
+                        styles.chip,
+                        f.month === choice.value ? styles.selected : null,
+                      ]}
+                    >
+                      <Copy
+                        bold
+                        color={
+                          f.month === choice.value
+                            ? t.colors.surface
+                            : t.colors.brown
+                        }
+                      >
+                        {choice.label}
+                      </Copy>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            ) : (
+              <>
+                <Field
+                  label="بحث بالاسم أو السورة أو الإمام أو التاريخ"
+                  placeholder="اسم التلميذ أو YYYY-MM-DD"
+                  value={f.search}
+                  onChangeText={f.setSearch}
+                />
+                <ChoicePicker
+                  label="التلميذ"
+                  value={f.studentId}
+                  choices={children}
+                  onChange={f.setStudentId}
+                />
+                <View style={styles.rail}>
+                  <FlatList
+                    horizontal
+                    data={statuses}
+                    keyExtractor={(s) => s.value}
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.chips}
+                    renderItem={({ item }) => (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: f.status === item.value }}
+                        onPress={() => f.setStatus(item.value)}
+                        style={({ pressed }) => [
+                          styles.chip,
+                          f.status === item.value ? styles.selected : null,
+                          { opacity: pressed ? 0.7 : 1 },
+                        ]}
+                      >
+                        <Copy
+                          bold
+                          color={
+                            f.status === item.value
+                              ? t.colors.surface
+                              : t.colors.brown
+                          }
+                        >
+                          {item.label}
+                        </Copy>
+                      </Pressable>
+                    )}
+                  />
+                </View>
+              </>
+            )}
             <Copy color={t.colors.subtle}>
               عدد النتائج في التصفية: {f.records.length}
             </Copy>
@@ -143,18 +261,22 @@ export const EvaluationArchive = memo(function EvaluationArchive({
                 {q.students.find((s) => s.id === item.student_id)?.full_name ??
                   "تلميذ المؤسسة"}
               </Copy>
-              <Copy
-                bold
-                color={
-                  item.status === "draft" ? t.colors.primary : t.colors.success
-                }
-              >
-                {item.status === "draft"
-                  ? "مسودة"
-                  : item.status === "amended"
-                    ? "معدّل"
-                    : "معتمد"}
-              </Copy>
+              {!parent ? (
+                <Copy
+                  bold
+                  color={
+                    item.status === "draft"
+                      ? t.colors.primary
+                      : t.colors.success
+                  }
+                >
+                  {item.status === "draft"
+                    ? "مسودة"
+                    : item.status === "amended"
+                      ? "معدّل"
+                      : "معتمد"}
+                </Copy>
+              ) : null}
             </View>
             <Copy>{rangeLabel(item, e.catalog)}</Copy>
             {item.status !== "draft" ? (
@@ -195,6 +317,11 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { paddingTop: t.spacing.sm },
   header: { gap: t.spacing.md, marginBottom: t.spacing.md },
+  filterRail: {
+    flexDirection: "row-reverse",
+    flexWrap: "wrap",
+    gap: t.spacing.sm,
+  },
   row: {
     flexDirection: "row-reverse",
     alignItems: "center",

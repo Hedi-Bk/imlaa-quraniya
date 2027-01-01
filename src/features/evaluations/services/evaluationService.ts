@@ -84,6 +84,7 @@ export interface EvaluationRecord {
 export interface EvaluationBundle {
   evaluation: EvaluationRecord;
   events: EvaluationEvent[];
+  notification_ids?: string[];
 }
 export interface EvaluationRevision {
   id: string;
@@ -313,15 +314,32 @@ export async function evaluationGroups(userId: string) {
   return (data ?? []).map((a) => a.group_id as string);
 }
 export async function loadEvaluations() {
-  const records: EvaluationRecord[] = [];
+  const byId = new Map<string, EvaluationRecord>();
   for (let from = 0; ; from += 200) {
     const { data, error } = await client()
       .rpc("q_visible_evaluations")
       .range(from, from + 199);
     check(error);
-    records.push(...((data ?? []) as EvaluationRecord[]));
-    if (!data || data.length < 200) return records;
+    for (const record of (data ?? []) as EvaluationRecord[]) {
+      byId.set(record.id, record);
+    }
+    if (!data || data.length < 200) break;
   }
+  for (let from = 0; ; from += 200) {
+    const { data, error } = await client()
+      .from("q_evaluations")
+      .select("*")
+      .order("session_date", { ascending: false })
+      .range(from, from + 199);
+    check(error);
+    for (const record of (data ?? []) as EvaluationRecord[]) {
+      if (!byId.has(record.id)) byId.set(record.id, record);
+    }
+    if (!data || data.length < 200) break;
+  }
+  return Array.from(byId.values()).sort((a, b) =>
+    b.session_date.localeCompare(a.session_date),
+  );
 }
 export async function loadEvaluation(id: string): Promise<EvaluationBundle> {
   const { data, error } = await client().rpc("q_evaluation_bundle", {

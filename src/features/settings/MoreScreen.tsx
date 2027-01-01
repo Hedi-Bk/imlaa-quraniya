@@ -16,8 +16,10 @@ import {
   saveMembershipName,
   signOut,
   phoneNumber,
+  changePassword,
 } from "@/services/quranService";
-import { useAlert } from "@/shared/feedback";
+import { emitToast, useAlert } from "@/shared/feedback";
+import { unregisterPushToken } from "@/infrastructure/push/pushService";
 import { theme as t } from "@/constants/theme";
 import { AssistantManagement } from "@/features/assistants/AssistantManagement";
 export function MoreScreen() {
@@ -25,13 +27,15 @@ export function MoreScreen() {
   const router = useRouter();
   const { showAlert } = useAlert();
   const admin = q.membership?.role === "imam";
+  const guardian = q.membership?.role === "guardian";
   const canContactInstitution =
-    q.membership?.role === "assistant" || q.membership?.role === "guardian";
+    q.membership?.role === "assistant" || guardian;
   const [settings, setSettings] = useState(false);
   const showSettings = settings;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [assistantsOpen, setAssistantsOpen] = useState(false);
+  const [password, setPassword] = useState("");
   const [time, setTime] = useState("");
   const [imamName, setImamName] = useState("");
   const [weeklyDays, setWeeklyDays] = useState<number[]>([6, 0]);
@@ -99,12 +103,14 @@ export function MoreScreen() {
           hint="الصيفية والشتوية"
           onPress={() => router.push("/competitions")}
         />
-        <MenuRow
-          icon="bell"
-          title="الإشعارات"
-          hint={`${q.notices.length} إشعارات داخل التطبيق`}
-          onPress={() => router.push("/notifications")}
-        />
+        {guardian ? (
+          <MenuRow
+            icon="bell"
+            title="الإشعارات"
+            hint={`${q.notices.length} إشعارات داخل التطبيق`}
+            onPress={() => router.push("/notifications")}
+          />
+        ) : null}
         {admin ? (
           <MenuRow
             icon="settings"
@@ -218,6 +224,33 @@ export function MoreScreen() {
           </Card>
         </>
       ) : null}
+      {q.membership?.role === "guardian" ? (
+        <>
+          <Section title="أمان الحساب" />
+          <Card>
+            <Field
+              label="كلمة سر جديدة"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              hint="8 أحرف على الأقل."
+              style={styles.ltr}
+            />
+            <Button
+              label="حفظ كلمة السر"
+              icon="lock"
+              loading={q.busy}
+              disabled={password.length < 8}
+              onPress={() =>
+                void q.run(async () => {
+                  await changePassword(password);
+                  setPassword("");
+                })
+              }
+            />
+          </Card>
+        </>
+      ) : null}
       <Button
         label="تسجيل الخروج"
         icon="log-out"
@@ -225,8 +258,22 @@ export function MoreScreen() {
         loading={q.busy}
         onPress={() =>
           void (async () => {
+            let pushCleanupError: string | null = null;
+            try {
+              pushCleanupError = await unregisterPushToken();
+            } catch (error) {
+              pushCleanupError =
+                error instanceof Error ? error.message : "تعذر إلغاء التسجيل";
+            }
             const ok = await q.run(signOut, { refresh: false });
-            if (ok) router.replace("/welcome" as Href);
+            if (ok) {
+              if (pushCleanupError)
+                emitToast(
+                  "تم تسجيل الخروج، لكن تعذر إلغاء تسجيل إشعارات هذا الهاتف.",
+                  "error",
+                );
+              router.replace("/welcome" as Href);
+            }
           })()
         }
       />

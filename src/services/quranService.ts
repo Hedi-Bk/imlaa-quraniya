@@ -62,9 +62,13 @@ export interface Program {
 }
 export interface Notice {
   id: string;
+  recipient_id: string | null;
   title: string;
   message: string;
   created_at: string;
+  category: "attendance" | "evaluation" | "program" | "general";
+  data: Record<string, unknown>;
+  read_at: string | null;
 }
 export interface Competition {
   id: string;
@@ -97,6 +101,7 @@ export interface Assistant {
   user_id: string;
   display_name: string;
   phone: string | null;
+  email: string | null;
   permissions: {
     can_manage_students: boolean;
     can_manage_attendance: boolean;
@@ -387,8 +392,8 @@ export async function approveAttendance(
   groupId: string,
   date: string,
   absent: string[],
-) {
-  const { error } = await client().rpc("q_approve_attendance", {
+): Promise<string[]> {
+  const { data, error } = await client().rpc("q_approve_attendance", {
     gid: groupId,
     day: validDate(date),
     absent_ids: absent,
@@ -396,6 +401,7 @@ export async function approveAttendance(
   if (error?.code === "23505")
     throw new Error("هذه الحصة معتمدة سابقًا. لن يُكرر الحضور أو الإشعار.");
   check(error);
+  return (data ?? []) as string[];
 }
 export async function publishProgram(
   groupId: string,
@@ -528,9 +534,31 @@ export async function createAssistant(values: {
   if (values.password.length < 8)
     throw new Error("كلمة السر يجب أن تحتوي على 8 أحرف على الأقل");
   const { data, error } = await client().functions.invoke("assistant-access", {
-    body: values,
+    body: { action: "create", ...values },
   });
   if (error) throw new Error("تعذر إنشاء حساب الإمام المساعد");
+  if (!data?.ok) throw new Error(data?.error || "تعذرت العملية");
+}
+export async function updateAssistant(
+  userId: string,
+  values: { email: string; password: string; displayName: string },
+) {
+  if (!values.displayName.trim()) throw new Error("اسم الإمام المساعد مطلوب");
+  if (!/^\S+@\S+\.\S+$/.test(values.email.trim()))
+    throw new Error("أدخل بريدًا إلكترونيًا صحيحًا");
+  if (values.password && values.password.length < 8)
+    throw new Error("كلمة السر يجب أن تحتوي على 8 أحرف على الأقل");
+  const { data, error } = await client().functions.invoke("assistant-access", {
+    body: { action: "update", userId, ...values },
+  });
+  if (error) throw new Error("تعذر تعديل حساب الإمام المساعد");
+  if (!data?.ok) throw new Error(data?.error || "تعذرت العملية");
+}
+export async function deleteAssistant(userId: string) {
+  const { data, error } = await client().functions.invoke("assistant-access", {
+    body: { action: "delete", userId },
+  });
+  if (error) throw new Error("تعذر حذف حساب الإمام المساعد");
   if (!data?.ok) throw new Error(data?.error || "تعذرت العملية");
 }
 export async function saveAssistantPermissions(

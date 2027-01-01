@@ -10,6 +10,7 @@ import {
 import * as Font from "expo-font";
 import { useQuran } from "@/hooks/useQuran";
 import { emitToast } from "@/shared/feedback";
+import { dispatchPushNotifications } from "@/infrastructure/push/pushService";
 import { mushafSource } from "@/constants/mushaf";
 import {
   addEvaluationEvent,
@@ -111,7 +112,7 @@ export function EvaluationProvider({ children }: { children: ReactNode }) {
     [q.membership, allowedGroupIds],
   );
   const refresh = useCallback(async () => {
-    if (!q.membership || q.membership.must_change_password) return;
+    if (!q.membership) return;
     const gen = generation.current;
     const request = ++archiveRequest.current;
     try {
@@ -177,7 +178,7 @@ export function EvaluationProvider({ children }: { children: ReactNode }) {
     setCatalogLoading(false);
     pendingRef.current = 0;
     const gen = generation.current;
-    if (!q.membership || q.membership.must_change_password) return;
+    if (!q.membership) return;
     if (q.membership.role === "assistant")
       void evaluationGroups(q.membership.user_id)
         .then((ids) => {
@@ -200,11 +201,7 @@ export function EvaluationProvider({ children }: { children: ReactNode }) {
     updateActive,
   ]);
   useEffect(() => {
-    if (
-      q.membership &&
-      !q.membership.must_change_password &&
-      q.institution?.mushaf_edition_id
-    )
+    if (q.membership && q.institution?.mushaf_edition_id)
       void load(q.institution.mushaf_edition_id);
   }, [
     q.institution?.mushaf_edition_id,
@@ -439,6 +436,17 @@ export function EvaluationProvider({ children }: { children: ReactNode }) {
           correction ? undone : [],
         );
         if (gen !== generation.current) return false;
+        let pushPending = false;
+        if (result.notification_ids?.length) {
+          try {
+            const delivery = await dispatchPushNotifications(
+              result.notification_ids,
+            );
+            pushPending = delivery.pending > 0;
+          } catch {
+            pushPending = true;
+          }
+        }
         updateActive(result);
         setCorrection(false);
         setAdded([]);
@@ -448,7 +456,12 @@ export function EvaluationProvider({ children }: { children: ReactNode }) {
           const history = await loadRevisions(result.evaluation.id);
           if (gen === generation.current) setRevisions(history);
         }
-        emitToast("تم اعتماد التقييم وحفظ النتيجة");
+        emitToast(
+          pushPending
+            ? "تم اعتماد التقييم؛ حُفظت إشعارات الأولياء لإعادة المحاولة."
+            : "تم اعتماد التقييم وحفظ النتيجة",
+          pushPending ? "error" : "success",
+        );
         return true;
       } catch (e) {
         if (gen === generation.current)

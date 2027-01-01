@@ -12,6 +12,7 @@ import {
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { QuranProvider } from "@/contexts/QuranContext";
 import { EvaluationProvider } from "@/features/evaluations/context/EvaluationContext";
+import { PushNotificationsBootstrap } from "@/infrastructure/push/PushNotificationsBootstrap";
 import { theme as t } from "@/constants/theme";
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -32,48 +33,51 @@ export default function RootLayout() {
                   <ActivityIndicator color={t.colors.primary} />
                 </View>
               ) : (
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: t.colors.background },
-                  }}
-                >
-                  <Stack.Screen name="index" />
-                  <Stack.Screen name="welcome" />
-                  <Stack.Screen name="login" />
-                  <Stack.Screen name="(tabs)" />
-                  <Stack.Screen name="more" />
-                  <Stack.Screen
-                    name="notifications"
-                    options={{
-                      headerShown: true,
-                      title: "الإشعارات",
-                      headerTintColor: t.colors.brown,
-                      headerStyle: { backgroundColor: t.colors.background },
-                      headerTitleStyle: { fontFamily: t.fonts.bold },
+                <>
+                  <PushNotificationsBootstrap />
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      contentStyle: { backgroundColor: t.colors.background },
                     }}
-                  />
-                  <Stack.Screen
-                    name="competitions"
-                    options={{
-                      headerShown: true,
-                      title: "المسابقات",
-                      headerTintColor: t.colors.brown,
-                      headerStyle: { backgroundColor: t.colors.background },
-                      headerTitleStyle: { fontFamily: t.fonts.bold },
-                    }}
-                  />
-                  <Stack.Screen
-                    name="evaluation"
-                    options={{
-                      headerShown: true,
-                      title: "تقييم القرآن الكريم",
-                      headerTintColor: t.colors.brown,
-                      headerStyle: { backgroundColor: t.colors.background },
-                      headerTitleStyle: { fontFamily: t.fonts.bold },
-                    }}
-                  />
-                </Stack>
+                  >
+                    <Stack.Screen name="index" />
+                    <Stack.Screen name="welcome" />
+                    <Stack.Screen name="login" />
+                    <Stack.Screen name="(tabs)" />
+                    <Stack.Screen name="more" />
+                    <Stack.Screen
+                      name="notifications"
+                      options={{
+                        headerShown: true,
+                        title: "الإشعارات",
+                        headerTintColor: t.colors.brown,
+                        headerStyle: { backgroundColor: t.colors.background },
+                        headerTitleStyle: { fontFamily: t.fonts.bold },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="competitions"
+                      options={{
+                        headerShown: true,
+                        title: "المسابقات",
+                        headerTintColor: t.colors.brown,
+                        headerStyle: { backgroundColor: t.colors.background },
+                        headerTitleStyle: { fontFamily: t.fonts.bold },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="evaluation"
+                      options={{
+                        headerShown: true,
+                        title: "تقييم القرآن الكريم",
+                        headerTintColor: t.colors.brown,
+                        headerStyle: { backgroundColor: t.colors.background },
+                        headerTitleStyle: { fontFamily: t.fonts.bold },
+                      }}
+                    />
+                  </Stack>
+                </>
               )}
             </EvaluationProvider>
           </QuranProvider>

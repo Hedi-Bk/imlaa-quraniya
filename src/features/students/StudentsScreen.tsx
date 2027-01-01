@@ -92,7 +92,7 @@ export function StudentsScreen() {
   return (
     <Screen
       title={admin || needsSetup ? "التلاميذ" : "أبنائي"}
-      subtitle="كل تلميذ، رحلة تستحق المتابعة"
+      subtitle={guardian ? undefined : "كل تلميذ، رحلة تستحق المتابعة"}
       scroll={false}
     >
       <FlatList

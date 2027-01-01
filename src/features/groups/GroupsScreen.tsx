@@ -35,6 +35,7 @@ export function GroupsScreen() {
   const { showAlert } = useAlert();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const admin = q.membership?.role === "imam";
+  const guardian = q.membership?.role === "guardian";
   const [search, setSearch] = useState("");
   const [studentFilter, setStudentFilter] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -207,12 +208,14 @@ export function GroupsScreen() {
           </Card>
         </>
       ) : null}
-      <Field
-        label="البحث في الحلقات"
-        placeholder="اسم الحلقة"
-        value={search}
-        onChangeText={setSearch}
-      />
+      {!guardian ? (
+        <Field
+          label="البحث في الحلقات"
+          placeholder="اسم الحلقة"
+          value={search}
+          onChangeText={setSearch}
+        />
+      ) : null}
       {q.students.length ? (
         <View style={styles.filters}>
           <Pressable
