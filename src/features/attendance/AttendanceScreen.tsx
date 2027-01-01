@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { View, FlatList, Pressable, StyleSheet } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import { Calendar } from "react-native-calendars";
 import { Screen } from "@/components/layout/Screen";
 import {
   Copy,
@@ -26,7 +27,9 @@ export function AttendanceScreen() {
   const gid = groupId || q.groups[0]?.id || "";
   const [parentStudentId, setParentStudentId] = useState("all");
   const [parentDate, setParentDate] = useState("all");
-  useEffect(() => setAbsent([]), [gid, date]);
+  const [parentMonth, setParentMonth] = useState(today().slice(0, 7));
+  const [monthOnly, setMonthOnly] = useState(true);
+  const [historyPage, setHistoryPage] = useState(0);
   const approved = q.sessions.find(
     (s) =>
       s.group_id === gid && s.session_date === date && s.status === "approved",
@@ -58,7 +61,11 @@ export function AttendanceScreen() {
     const linkedSessions = q.sessions.filter(
       (session) =>
         session.status === "approved" &&
-        (parentDate === "all" || session.session_date === parentDate),
+        (parentDate !== "all"
+          ? session.session_date === parentDate
+          : monthOnly
+            ? session.session_date.startsWith(parentMonth)
+            : true),
     );
     return records.filter(
       (record) =>
@@ -73,17 +80,54 @@ export function AttendanceScreen() {
     linkedStudentIds,
     parentStudentId,
     parentDate,
+    parentMonth,
+    monthOnly,
   ]);
-  const parentDates = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          q.sessions
-            .filter((session) => session.status === "approved")
-            .map((session) => session.session_date),
-        ),
-      ).sort((a, b) => b.localeCompare(a)),
-    [q.sessions],
+  const earliestRegistration = useMemo(() => {
+    const dates = parentStudents
+      .map((student) => student.registered_on)
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b));
+    return dates[0] || today().slice(0, 7) + "-01";
+  }, [parentStudents]);
+  const calendarMarkedDates = useMemo(() => {
+    const marked: Record<string, any> = {};
+    parentRecords.forEach((record) => {
+      const session = q.sessions.find((item) => item.id === record.session_id);
+      if (!session) return;
+      const dot = {
+        key: record.absent ? "absent" : "present",
+        color: record.absent ? t.colors.danger : t.colors.success,
+      };
+      marked[session.session_date] = {
+        dots: [
+          ...((marked[session.session_date]?.dots as any[]) ?? []).filter(
+            (existing) => existing.key !== dot.key,
+          ),
+          dot,
+        ],
+      };
+    });
+    if (parentDate !== "all" && marked[parentDate]) {
+      marked[parentDate] = { ...marked[parentDate], selected: true };
+    }
+    return marked;
+  }, [parentRecords, q.sessions, parentDate]);
+  const parentHistorySessions = useMemo(() => {
+    const sessionIds = Array.from(
+      new Set(parentRecords.map((record) => record.session_id)),
+    );
+    return sessionIds
+      .map((id) => q.sessions.find((session) => session.id === id))
+      .filter((session): session is NonNullable<typeof session> =>
+        Boolean(session),
+      )
+      .sort((a, b) => b.session_date.localeCompare(a.session_date));
+  }, [parentRecords, q.sessions]);
+  const historyPageCount = Math.ceil(parentHistorySessions.length / 5);
+  const paginatedParentSessions = useMemo(
+    () => parentHistorySessions.slice(historyPage * 5, historyPage * 5 + 5),
+    [parentHistorySessions, historyPage],
   );
   const visibleHistory = parent || history;
   const historyData = parent ? parentRecords : records;
@@ -94,9 +138,19 @@ export function AttendanceScreen() {
       scroll={false}
     >
       <FlatList
-        data={visibleHistory ? historyData : students}
+        data={
+          visibleHistory
+            ? parent
+              ? paginatedParentSessions
+              : historyData
+            : students
+        }
         keyExtractor={(item: any) =>
-          visibleHistory ? `${item.session_id}:${item.student_id}` : item.id
+          visibleHistory
+            ? parent
+              ? item.id
+              : `${item.session_id}:${item.student_id}`
+            : item.id
         }
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
@@ -130,7 +184,10 @@ export function AttendanceScreen() {
                         contentContainerStyle={styles.chips}
                         renderItem={({ item }) => (
                           <Pressable
-                            onPress={() => setGroupId(item.id)}
+                            onPress={() => {
+                              setGroupId(item.id);
+                              setAbsent([]);
+                            }}
                             style={({ pressed }) => [
                               styles.chip,
                               gid === item.id ? styles.active : null,
@@ -153,7 +210,10 @@ export function AttendanceScreen() {
                     <Field
                       label="تاريخ الحصة"
                       value={date}
-                      onChangeText={setDate}
+                      onChangeText={(value) => {
+                        setDate(value);
+                        setAbsent([]);
+                      }}
                       placeholder="YYYY-MM-DD"
                       style={styles.ltr}
                     />
@@ -261,7 +321,10 @@ export function AttendanceScreen() {
                           accessibilityState={{
                             selected: parentStudentId === student.id,
                           }}
-                          onPress={() => setParentStudentId(student.id)}
+                          onPress={() => {
+                            setParentStudentId(student.id);
+                            setHistoryPage(0);
+                          }}
                           style={[
                             styles.chip,
                             parentStudentId === student.id
@@ -284,32 +347,112 @@ export function AttendanceScreen() {
                   </View>
                 ) : null}
                 <View style={styles.parentFilters}>
-                  <Copy bold>التاريخ</Copy>
-                  <View style={styles.chipWrap}>
-                    {["all", ...parentDates].map((value) => (
-                      <Pressable
-                        key={value}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: parentDate === value }}
-                        onPress={() => setParentDate(value)}
-                        style={[
-                          styles.chip,
-                          parentDate === value ? styles.active : null,
-                        ]}
+                  <Copy bold>تصفية الحضور</Copy>
+                  <View style={styles.modeChips}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: monthOnly && parentDate === "all" }}
+                      onPress={() => {
+                        setParentMonth(today().slice(0, 7));
+                        setMonthOnly(true);
+                        setParentDate("all");
+                        setHistoryPage(0);
+                      }}
+                      style={[
+                        styles.chip,
+                        monthOnly && parentDate === "all"
+                          ? styles.active
+                          : null,
+                      ]}
+                    >
+                      <Copy
+                        color={
+                          monthOnly && parentDate === "all"
+                            ? t.colors.surface
+                            : t.colors.brown
+                        }
                       >
-                        <Copy
-                          color={
-                            parentDate === value
-                              ? t.colors.surface
-                              : t.colors.brown
-                          }
-                        >
-                          {value === "all" ? "كل التواريخ" : dateLabel(value)}
-                        </Copy>
-                      </Pressable>
-                    ))}
+                        هذا الشهر
+                      </Copy>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: !monthOnly && parentDate === "all" }}
+                      onPress={() => {
+                        setMonthOnly(false);
+                        setParentDate("all");
+                        setHistoryPage(0);
+                      }}
+                      style={[
+                        styles.chip,
+                        !monthOnly && parentDate === "all"
+                          ? styles.active
+                          : null,
+                      ]}
+                    >
+                      <Copy
+                        color={
+                          !monthOnly && parentDate === "all"
+                            ? t.colors.surface
+                            : t.colors.brown
+                        }
+                      >
+                        كل التواريخ
+                      </Copy>
+                    </Pressable>
                   </View>
                 </View>
+                <Card>
+                  <View style={styles.legend}>
+                    <View style={styles.legendItem}>
+                      <View
+                        style={[styles.legendDot, { backgroundColor: t.colors.success }]}
+                      />
+                      <Copy>حضور</Copy>
+                    </View>
+                    <View style={styles.legendItem}>
+                      <View
+                        style={[styles.legendDot, { backgroundColor: t.colors.danger }]}
+                      />
+                      <Copy>غياب</Copy>
+                    </View>
+                  </View>
+                  <Calendar
+                    current={`${parentMonth}-01`}
+                    minDate={earliestRegistration}
+                    maxDate={today()}
+                    markingType="multi-dot"
+                    markedDates={calendarMarkedDates}
+                    onDayPress={(day) => {
+                      setMonthOnly(false);
+                      setParentDate(day.dateString);
+                      setParentMonth(day.dateString.slice(0, 7));
+                      setHistoryPage(0);
+                    }}
+                    onMonthChange={(month) => {
+                      setMonthOnly(true);
+                      setParentDate("all");
+                      setParentMonth(`${month.year}-${String(month.month).padStart(2, "0")}`);
+                      setHistoryPage(0);
+                    }}
+                    theme={{
+                      calendarBackground: t.colors.surface,
+                      textSectionTitleColor: t.colors.subtle,
+                      selectedDayBackgroundColor: t.colors.primary,
+                      todayTextColor: t.colors.primary,
+                      dayTextColor: t.colors.text,
+                      textDisabledColor: t.colors.border,
+                      monthTextColor: t.colors.text,
+                      arrowColor: t.colors.primary,
+                      textDayFontFamily: t.fonts.regular,
+                      textMonthFontFamily: t.fonts.bold,
+                      textDayHeaderFontFamily: t.fonts.medium,
+                      textDayFontSize: 14,
+                      textMonthFontSize: 18,
+                      textDayHeaderFontSize: 13,
+                    }}
+                  />
+                </Card>
               </>
             )}
             <Section
@@ -336,9 +479,100 @@ export function AttendanceScreen() {
             }
           />
         }
+        ListFooterComponent={
+          parent && visibleHistory && historyPageCount > 1 ? (
+            <View style={styles.pagination}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={historyPage === 0}
+                onPress={() => setHistoryPage((page) => Math.max(0, page - 1))}
+                style={[
+                  styles.pageButton,
+                  historyPage === 0 ? styles.pageDisabled : null,
+                ]}
+              >
+                <Feather name="chevron-right" size={20} color={t.colors.primary} />
+              </Pressable>
+              <Copy bold>
+                {historyPage + 1} / {historyPageCount}
+              </Copy>
+              <Pressable
+                accessibilityRole="button"
+                disabled={historyPage >= historyPageCount - 1}
+                onPress={() =>
+                  setHistoryPage((page) =>
+                    Math.min(historyPageCount - 1, page + 1),
+                  )
+                }
+                style={[
+                  styles.pageButton,
+                  historyPage >= historyPageCount - 1
+                    ? styles.pageDisabled
+                    : null,
+                ]}
+              >
+                <Feather name="chevron-left" size={20} color={t.colors.primary} />
+              </Pressable>
+            </View>
+          ) : undefined
+        }
         ItemSeparatorComponent={() => <View style={styles.spacer} />}
         renderItem={({ item }: any) => {
           if (visibleHistory) {
+            if (parent) {
+              const sessionRecords = parentRecords.filter(
+                (record) => record.session_id === item.id,
+              );
+              return (
+                <Card>
+                  <View style={styles.sessionHeader}>
+                    <View style={styles.flex}>
+                      <Copy bold size={20}>
+                        {dateLabel(item.session_date)}
+                      </Copy>
+                      <Copy color={t.colors.subtle} size={13}>
+                        حصة معتمدة
+                      </Copy>
+                    </View>
+                  </View>
+                  <View style={styles.sessionStatuses}>
+                    {sessionRecords.map((record) => {
+                      const student = q.students.find(
+                        (candidate) => candidate.id === record.student_id,
+                      );
+                      return (
+                        <View key={record.student_id} style={styles.sessionStatusRow}>
+                          <Copy bold style={styles.flex}>
+                            {student?.full_name}
+                          </Copy>
+                          <View
+                            style={[
+                              styles.pill,
+                              {
+                                backgroundColor: record.absent
+                                  ? t.colors.dangerSoft
+                                  : t.colors.successSoft,
+                              },
+                            ]}
+                          >
+                            <Copy
+                              color={
+                                record.absent
+                                  ? t.colors.danger
+                                  : t.colors.success
+                              }
+                              bold
+                            >
+                              {record.absent ? "غائب" : "حاضر"}
+                            </Copy>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </Card>
+              );
+            }
             const student = q.students.find((s) => s.id === item.student_id);
             const lesson = q.sessions.find((s) => s.id === item.session_id);
             return (
@@ -439,6 +673,7 @@ const styles = StyleSheet.create({
   modes: { flexDirection: "row-reverse", gap: 8 },
   chipWrap: { minHeight: 48 },
   parentFilters: { gap: 8 },
+  modeChips: { flexDirection: "row-reverse", gap: 8 },
   chips: { gap: 8, alignItems: "center" },
   chip: {
     height: 44,
@@ -474,4 +709,44 @@ const styles = StyleSheet.create({
   },
   record: { flexDirection: "row-reverse", gap: 12, alignItems: "center" },
   pill: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 12 },
+  legend: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 18,
+    marginBottom: 8,
+  },
+  legendItem: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 7,
+  },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  pagination: {
+    minHeight: 56,
+    flexDirection: "row-reverse",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 16,
+  },
+  pageButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pageDisabled: { opacity: 0.35 },
+  sessionHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  sessionStatuses: { gap: 8 },
+  sessionStatusRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 10,
+  },
 });

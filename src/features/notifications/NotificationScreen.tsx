@@ -2,7 +2,7 @@ import { View, FlatList, Pressable, StyleSheet } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { Redirect, useRouter } from "expo-router";
 import { Screen } from "@/components/layout/Screen";
-import { Button, Card, Copy, Empty } from "@/components/ui/Primitives";
+import { Card, Copy, Empty } from "@/components/ui/Primitives";
 import { useQuran } from "@/hooks/useQuran";
 import { dateLabel } from "@/services/quranService";
 import { setNotificationRead } from "@/features/notifications/services/notificationService";
@@ -14,12 +14,10 @@ export function NotificationsScreen() {
     return <Redirect href="/(tabs)" />;
   }
   const unreadCount = q.notices.filter((notice) => !notice.read_at).length;
-  async function toggleRead(notificationId: string, isRead: boolean) {
-    await q.run(() => setNotificationRead(notificationId, isRead));
-  }
   async function openNotice(notification: (typeof q.notices)[number]) {
-    if (!notification.read_at)
+    if (!notification.read_at) {
       await q.run(() => setNotificationRead(notification.id, true));
+    }
     if (notification.category === "evaluation")
       router.push({ pathname: "/evaluation", params: { view: "archive" } });
     else if (notification.category === "attendance")
@@ -27,10 +25,32 @@ export function NotificationsScreen() {
   }
   return (
     <Screen
-      title="الإشعارات"
-      subtitle={`${unreadCount} إشعارات غير مقروءة`}
+      showHeader={false}
       scroll={false}
     >
+      <View style={styles.topBar}>
+        <View style={styles.topTitle}>
+          <Copy bold size={28}>الإشعارات</Copy>
+          <Copy color={t.colors.subtle} size={14}>
+            {unreadCount} إشعارات غير مقروءة
+          </Copy>
+        </View>
+        <Pressable
+          accessibilityLabel="العودة إلى الصفحة السابقة"
+          accessibilityRole="button"
+          onPress={() =>
+            router.canGoBack()
+              ? router.back()
+              : router.replace("/(tabs)")
+          }
+          style={({ pressed }) => [
+            styles.backButton,
+            { opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
+          <Feather name="arrow-right" size={20} color={t.colors.brown} />
+        </Pressable>
+      </View>
       <FlatList
         data={q.notices}
         keyExtractor={(n) => n.id}
@@ -54,8 +74,19 @@ export function NotificationsScreen() {
         }
         ItemSeparatorComponent={() => <View style={styles.spacer} />}
         renderItem={({ item }) => (
-          <Card>
-            <View style={styles.noticeHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              item.read_at ? item.title : `${item.title} · تحديد كمقروء`
+            }
+            onPress={() => void openNotice(item)}
+            style={({ pressed }) => [
+              styles.noticePressable,
+              { opacity: pressed ? 0.72 : 1 },
+            ]}
+          >
+            <Card>
+              <View style={styles.noticeHeader}>
               <Copy bold size={21} style={styles.flex}>
                 {item.title}
               </Copy>
@@ -73,47 +104,13 @@ export function NotificationsScreen() {
                   {item.read_at ? "مقروء" : "جديد"}
                 </Copy>
               </View>
-            </View>
-            <Copy>{item.message}</Copy>
-            {item.category === "evaluation" ||
-            item.category === "attendance" ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void openNotice(item)}
-                style={styles.compactAction}
-              >
-                <Feather
-                  name={item.category === "evaluation" ? "book-open" : "calendar"}
-                  size={15}
-                  color={t.colors.primary}
-                />
-                <Copy bold size={13} color={t.colors.primary}>
-                  {item.category === "evaluation"
-                    ? "عرض تقييمات الأبناء"
-                    : "عرض سجل الحضور"}
-                </Copy>
-              </Pressable>
-            ) : null}
-            {item.recipient_id ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void toggleRead(item.id, !item.read_at)}
-                style={styles.compactAction}
-              >
-                <Feather
-                  name={item.read_at ? "mail" : "eye"}
-                  size={15}
-                  color={t.colors.brown}
-                />
-                <Copy bold size={13} color={t.colors.brown}>
-                  {item.read_at ? "تحديد كغير مقروء" : "تحديد كمقروء"}
-                </Copy>
-              </Pressable>
-            ) : null}
-            <Copy size={13} color={t.colors.subtle}>
-              {dateLabel(item.created_at)} · {item.created_at.slice(11, 16)} UTC
-            </Copy>
-          </Card>
+              </View>
+              <Copy>{item.message}</Copy>
+              <Copy size={13} color={t.colors.subtle}>
+                {dateLabel(item.created_at)} · {item.created_at.slice(11, 16)} UTC
+              </Copy>
+            </Card>
+          </Pressable>
         )}
       />
     </Screen>
@@ -121,6 +118,27 @@ export function NotificationsScreen() {
 }
 const styles = StyleSheet.create({
   list: { paddingBottom: 32 },
+  topBar: {
+    minHeight: 58,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 12,
+  },
+  topTitle: {
+    flex: 1,
+    alignItems: "flex-end",
+  },
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: t.colors.surface,
+  },
+  noticePressable: { borderRadius: t.radius.md },
   info: {
     padding: 16,
     backgroundColor: t.colors.primarySoft,
@@ -138,19 +156,5 @@ const styles = StyleSheet.create({
   readBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
   unread: { backgroundColor: t.colors.primarySoft },
   read: { backgroundColor: t.colors.muted },
-  compactAction: {
-    alignSelf: "flex-start",
-    minHeight: 36,
-    marginTop: 8,
-    marginLeft: 8,
-    paddingHorizontal: 10,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors.surface,
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 6,
-  },
   spacer: { height: 12 },
 });

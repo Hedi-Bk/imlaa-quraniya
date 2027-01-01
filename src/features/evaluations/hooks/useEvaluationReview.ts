@@ -6,6 +6,9 @@ export function useEvaluationReview() {
   const e = useEvaluations();
   const [tajweed, setTajweed] = useState("");
   const [reason, setReason] = useState("");
+  const [memorizationStatus, setMemorizationStatus] = useState<
+    "mastered" | "retry" | ""
+  >("");
   useEffect(() => {
     setTajweed(
       e.active?.evaluation.tajweed_score === null ||
@@ -14,6 +17,7 @@ export function useEvaluationReview() {
         : String(e.active.evaluation.tajweed_score),
     );
     setReason("");
+    setMemorizationStatus(e.active?.evaluation.memorization_status ?? "");
   }, [e.active?.evaluation.id, e.correction]);
   const totals = useMemo(
     () => scoreEvents(e.events, e.active?.evaluation.initial_score ?? 20),
@@ -24,6 +28,8 @@ export function useEvaluationReview() {
     setTajweed: (value: string) => setTajweed(western(value)),
     reason,
     setReason,
+    memorizationStatus,
+    setMemorizationStatus,
     totals,
   };
 }

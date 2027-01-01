@@ -1,5 +1,5 @@
 import { memo, useCallback } from "react";
-import { FlatList, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAlert } from "@/shared/feedback";
 import { useQuran } from "@/hooks/useQuran";
@@ -36,13 +36,27 @@ export const EvaluationReview = memo(function EvaluationReview({
         {
           text: "اعتماد",
           onPress: () =>
-            void e.approve(f.tajweed, f.reason).then((ok) => {
+            void e
+              .approve(
+                f.tajweed,
+                f.reason,
+                f.memorizationStatus as "mastered" | "retry",
+              )
+              .then((ok) => {
               if (ok) onApproved();
-            }),
+              }),
         },
       ],
     );
-  }, [e.correction, e.approve, f.tajweed, f.reason, showAlert, onApproved]);
+  }, [
+    e.correction,
+    e.approve,
+    f.tajweed,
+    f.reason,
+    f.memorizationStatus,
+    showAlert,
+    onApproved,
+  ]);
   const undo = useCallback(
     (event: EvaluationEvent) =>
       showAlert(
@@ -82,6 +96,21 @@ export const EvaluationReview = memo(function EvaluationReview({
               {dateLabel(record.session_date)} · {record.evaluator_name}
             </Copy>
             <Copy>{rangeLabel(record, e.catalog)}</Copy>
+            {record.memorization_status ? (
+              <Copy
+                bold
+                color={
+                  record.memorization_status === "mastered"
+                    ? t.colors.success
+                    : t.colors.danger
+                }
+              >
+                اختبار اقرا وارتقي ·{" "}
+                {record.memorization_status === "mastered"
+                  ? "حافظ متقن"
+                  : "المرة القادمة ان شاء الله"}
+              </Copy>
+            ) : null}
             <Copy
               color={
                 record.status === "draft" ? t.colors.primary : t.colors.success
@@ -130,6 +159,51 @@ export const EvaluationReview = memo(function EvaluationReview({
             </View>
             {editable ? (
               <>
+                <View style={styles.statusCard}>
+                  <Copy bold size={20}>حالة اختبار اقرا وارتقي</Copy>
+                  <View style={styles.statusChoices}>
+                    <Pressable
+                      onPress={() => f.setMemorizationStatus("mastered")}
+                      style={[
+                        styles.statusChoice,
+                        f.memorizationStatus === "mastered"
+                          ? styles.statusChoiceActive
+                          : null,
+                      ]}
+                    >
+                      <Copy
+                        bold
+                        color={
+                          f.memorizationStatus === "mastered"
+                            ? t.colors.surface
+                            : t.colors.success
+                        }
+                      >
+                        حافظ متقن
+                      </Copy>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => f.setMemorizationStatus("retry")}
+                      style={[
+                        styles.statusChoice,
+                        f.memorizationStatus === "retry"
+                          ? styles.statusChoiceActiveRetry
+                          : null,
+                      ]}
+                    >
+                      <Copy
+                        bold
+                        color={
+                          f.memorizationStatus === "retry"
+                            ? t.colors.surface
+                            : t.colors.danger
+                        }
+                      >
+                        المرة القادمة ان شاء الله
+                      </Copy>
+                    </Pressable>
+                  </View>
+                </View>
                 <Field
                   label="درجة التجويد اليدوية (0–20)"
                   hint="تُحفظ عند اعتماد النتيجة، ولا تُخصم منها وقائع الحفظ."
@@ -157,6 +231,7 @@ export const EvaluationReview = memo(function EvaluationReview({
                   disabled={
                     e.pendingCount > 0 ||
                     !f.tajweed.trim() ||
+                    !f.memorizationStatus ||
                     (e.correction && f.reason.trim().length < 3)
                   }
                   onPress={confirm}
@@ -316,6 +391,28 @@ const styles = StyleSheet.create({
     gap: t.spacing.sm,
   },
   ltr: { textAlign: "left", writingDirection: "ltr" },
+  statusCard: {
+    gap: t.spacing.sm,
+    padding: t.spacing.md,
+    borderRadius: t.radius.sm,
+    backgroundColor: t.colors.background,
+  },
+  statusChoices: {
+    flexDirection: "row-reverse",
+    gap: t.spacing.sm,
+  },
+  statusChoice: {
+    flex: 1,
+    minHeight: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: t.radius.sm,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    paddingHorizontal: t.spacing.sm,
+  },
+  statusChoiceActive: { backgroundColor: t.colors.success, borderColor: t.colors.success },
+  statusChoiceActiveRetry: { backgroundColor: t.colors.danger, borderColor: t.colors.danger },
   row: {
     flexDirection: "row-reverse",
     alignItems: "center",

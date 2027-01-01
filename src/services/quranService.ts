@@ -1,5 +1,6 @@
 import { getSupabaseClient } from "@/infrastructure/supabase";
 import type { Session } from "@supabase/supabase-js";
+import { calculateMemorizationScore } from "@/shared/quran/scoreCalculator";
 export interface Membership {
   user_id: string;
   institution_id: string;
@@ -126,6 +127,21 @@ export interface Snapshot {
   links: Link[];
   audit: Audit[];
   assistants: Assistant[];
+  memorizedProgress: MemorizedProgress[];
+}
+export interface MemorizedSurahProgress {
+  number: number;
+  name: string;
+  versesCount: number;
+  memorized: boolean;
+}
+export interface MemorizedProgress {
+  student_id: string;
+  student_name: string;
+  surahs: MemorizedSurahProgress[];
+  memorizedVerses: number;
+  totalVerses: number;
+  scorePercentage: number;
 }
 export const emptySnapshot: Snapshot = {
   membership: null,
@@ -141,6 +157,7 @@ export const emptySnapshot: Snapshot = {
   links: [],
   audit: [],
   assistants: [],
+  memorizedProgress: [],
 };
 export const client = () => getSupabaseClient();
 function check(error: { message: string } | null) {
@@ -296,6 +313,26 @@ export async function loadSnapshot(userId: string): Promise<Snapshot> {
   );
   results.forEach((r) => check(r.error));
   const data = results.map((r) => r.data ?? []);
+  const { data: progressData, error: progressError } = await client().rpc(
+    "q_memorized_progress",
+  );
+  check(progressError);
+  const memorizedProgress = ((progressData ?? []) as {
+    student_id: string;
+    student_name: string;
+    surahs: MemorizedSurahProgress[];
+  }[]).map((item) => {
+    const score = calculateMemorizationScore(
+      item.surahs.map((surah) => ({
+        number: surah.number,
+        versesCount: surah.versesCount,
+      })),
+      item.surahs
+        .filter((surah) => surah.memorized)
+        .map((surah) => surah.number),
+    );
+    return { ...item, ...score };
+  });
   const { data: assistantsData, error: assistantsError } = await client().rpc(
     "q_list_assistants",
   );
@@ -314,6 +351,7 @@ export async function loadSnapshot(userId: string): Promise<Snapshot> {
     links: data[9] as Link[],
     audit: data[10] as Audit[],
     assistants: (assistantsData ?? []) as Assistant[],
+    memorizedProgress,
   };
 }
 export async function saveStudent(

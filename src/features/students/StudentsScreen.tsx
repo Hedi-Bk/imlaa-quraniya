@@ -1,6 +1,14 @@
 import { useState, useMemo } from "react";
-import { FlatList, View, Pressable, StyleSheet, Modal } from "react-native";
+import {
+  FlatList,
+  View,
+  Pressable,
+  StyleSheet,
+  Modal,
+  ScrollView,
+} from "react-native";
 import { Feather } from "@expo/vector-icons";
+import Svg, { Circle } from "react-native-svg";
 import { useQuran } from "@/hooks/useQuran";
 import { Screen } from "@/components/layout/Screen";
 import {
@@ -14,7 +22,7 @@ import {
 } from "@/components/ui/Primitives";
 import { StudentEditor } from "./StudentEditor";
 import { theme as t } from "@/constants/theme";
-import type { Student } from "@/services/quranService";
+import type { MemorizedProgress, Student } from "@/services/quranService";
 import { configure, saveStudent } from "@/services/quranService";
 import { useAlert } from "@/shared/feedback";
 export function StudentsScreen() {
@@ -26,6 +34,8 @@ export function StudentsScreen() {
   const [selected, setSelected] = useState<Student | null>(null);
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<Student | null>(null);
+  const [progress, setProgress] = useState<MemorizedProgress | null>(null);
+  const [progressStudent, setProgressStudent] = useState<Student | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [institutionName, setInstitutionName] = useState("");
   const [setupError, setSetupError] = useState("");
@@ -247,6 +257,36 @@ export function StudentsScreen() {
                   : "بانتظار ربط الولي"}
               </Copy>
             </View>
+            {guardian ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`اختبار اقرا وارتقي ل${item.full_name}`}
+                onPress={() => {
+                  setProgressStudent(item);
+                  setProgress(
+                    q.memorizedProgress.find(
+                      (studentProgress) => studentProgress.student_id === item.id,
+                    ) ?? null,
+                  );
+                }}
+                style={({ pressed }) => [
+                  styles.progressScore,
+                  { opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <Copy bold size={14} color={t.colors.primary}>
+                  اقرا وارتقي
+                </Copy>
+                <Copy bold size={22} color={t.colors.primary}>
+                  {(
+                    q.memorizedProgress.find(
+                      (studentProgress) =>
+                        studentProgress.student_id === item.id,
+                    )?.scorePercentage ?? 0
+                  ).toFixed(2)}%
+                </Copy>
+              </Pressable>
+            ) : null}
             {admin ? (
               <View style={styles.actions}>
                 <IconAction
@@ -280,6 +320,190 @@ export function StudentsScreen() {
           onClose={() => setOpen(false)}
         />
       ) : null}
+      <Modal
+        visible={!!progress}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          setProgress(null);
+          setProgressStudent(null);
+        }}
+      >
+        <View style={styles.progressPage}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.progressContent}
+          >
+            <View style={styles.progressHeader}>
+              <View style={styles.progressTitle}>
+                <Copy bold size={24}>
+                  اقرا وارتقي
+                </Copy>
+                <Copy color={t.colors.subtle}>
+                  رحلة حفظ {progressStudent?.full_name ?? ""}
+                </Copy>
+              </View>
+              <IconAction
+                icon="x"
+                label="إغلاق صفحة اقرا وارتقي"
+                onPress={() => {
+                  setProgress(null);
+                  setProgressStudent(null);
+                }}
+              />
+            </View>
+
+            <View style={styles.scoreHero}>
+              <View style={styles.scoreOrb}>
+                <Svg width={220} height={220}>
+                  <Circle
+                    cx={110}
+                    cy={110}
+                    r={94}
+                    stroke="#F5C66A"
+                    strokeWidth={4}
+                    fill="transparent"
+                    opacity={0.55}
+                  />
+                  <Circle
+                    cx={110}
+                    cy={110}
+                    r={88}
+                    stroke="#FFE6C7"
+                    strokeWidth={18}
+                    fill="transparent"
+                  />
+                  <Circle
+                    cx={110}
+                    cy={110}
+                    r={88}
+                    stroke="#8F3510"
+                    strokeWidth={22}
+                    fill="transparent"
+                    opacity={0.22}
+                    strokeLinecap="round"
+                    strokeDasharray={`${552.92} ${552.92}`}
+                    strokeDashoffset={
+                      552.92 *
+                      (1 -
+                        Math.min(
+                          100,
+                          Math.max(0, progress?.scorePercentage ?? 0),
+                        ) /
+                          100)
+                    }
+                    transform="rotate(-90 110 110)"
+                  />
+                  <Circle
+                    cx={110}
+                    cy={110}
+                    r={88}
+                    stroke="#E96A25"
+                    strokeWidth={16}
+                    fill="transparent"
+                    strokeLinecap="round"
+                    strokeDasharray={`${552.92} ${552.92}`}
+                    strokeDashoffset={
+                      552.92 *
+                      (1 -
+                        Math.min(
+                          100,
+                          Math.max(0, progress?.scorePercentage ?? 0),
+                        ) /
+                          100)
+                    }
+                    transform="rotate(-90 110 110)"
+                  />
+                </Svg>
+                <View style={styles.scoreCenter}>
+                  <Copy bold size={34} color={t.colors.primary}>
+                    {progress?.scorePercentage.toFixed(0) ?? "0"}%
+                  </Copy>
+                  <Copy size={14} color={t.colors.subtle}>
+                    من 100
+                  </Copy>
+                </View>
+              </View>
+              <Copy bold size={20} style={styles.centerText}>
+                {progress?.memorizedVerses ?? 0} آية محفوظة
+              </Copy>
+              <Copy color={t.colors.subtle} style={styles.centerText}>
+                من إجمالي {progress?.totalVerses ?? 0} آية
+              </Copy>
+            </View>
+
+            <Card>
+              <Copy bold size={18} style={styles.hadithTitle}>
+                قال رسول الله صلى الله عليه وسلم
+              </Copy>
+              <Copy bold size={20} color={t.colors.brown} style={styles.hadith}>
+                يُقالُ لصاحِبِ القرآنِ اقرأ وارتَقِ ورتِّل كما كنتَ ترتِّلُ في الدُّنيا فإنَّ منزلَكَ عندَ آخرِ آيةٍ تقرؤُها
+              </Copy>
+              <Copy size={14} color={t.colors.subtle} style={styles.hadithSource}>
+                الراوي: عبدالله بن عمرو | أخرجه أبو داود (1464) واللفظ له،
+                والترمذي (2914)، والنسائي في ((السنن الكبرى)) (8056)، وأحمد (6799)
+              </Copy>
+            </Card>
+
+            <View style={styles.ascentSection}>
+              <View style={styles.ascentHeading}>
+                <Feather name="trending-up" size={25} color={t.colors.primary} />
+                <View style={styles.flex}>
+                  <Copy bold size={21}>مسار الصعود</Copy>
+                  <Copy size={14} color={t.colors.subtle}>
+                    السور المعتمدة التي ارتقى بها تلميذك
+                  </Copy>
+                </View>
+              </View>
+              {progress?.surahs.filter((surah) => surah.memorized).length ? (
+                <View style={styles.ascentList}>
+                  {progress.surahs
+                    .filter((surah) => surah.memorized)
+                    .sort((a, b) => b.number - a.number)
+                    .map((surah, index) => (
+                      <View
+                        key={surah.number}
+                        style={[
+                          styles.ascentStep,
+                          { marginRight: (index % 3) * 12 },
+                        ]}
+                      >
+                        <View style={styles.stepMarker}>
+                          <Feather
+                            name="arrow-up"
+                            size={18}
+                            color={t.colors.surface}
+                          />
+                        </View>
+                        <View style={styles.stepCard}>
+                          <Copy bold size={18}>{surah.name}</Copy>
+                          <Copy size={13} color={t.colors.subtle}>
+                            سورة {surah.number} · {surah.versesCount} آية
+                          </Copy>
+                        </View>
+                      </View>
+                    ))}
+                </View>
+              ) : (
+                <Card>
+                  <Copy color={t.colors.subtle} style={styles.centerText}>
+                    لم تُعتمد سور محفوظة بعد؛ ستكون رحلة الصعود هنا عند اعتماد التقدم.
+                  </Copy>
+                </Card>
+              )}
+            </View>
+
+            <Button
+              label="العودة إلى أبنائي"
+              tone="secondary"
+              onPress={() => {
+                setProgress(null);
+                setProgressStudent(null);
+              }}
+            />
+          </ScrollView>
+        </View>
+      </Modal>
       <Modal
         visible={!!details}
         transparent
@@ -384,6 +608,116 @@ const styles = StyleSheet.create({
     backgroundColor: t.colors.primarySoft,
     justifyContent: "center",
     alignItems: "center",
+  },
+  progressScore: {
+    minWidth: 82,
+    minHeight: 64,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+    borderRadius: t.radius.sm,
+    backgroundColor: t.colors.primarySoft,
+    paddingHorizontal: t.spacing.sm,
+  },
+  hadith: {
+    textAlign: "center",
+    width: "100%",
+    writingDirection: "rtl",
+    lineHeight: 34,
+  },
+  progressPage: {
+    flex: 1,
+    backgroundColor: t.colors.background,
+  },
+  progressContent: {
+    gap: t.spacing.lg,
+    padding: t.spacing.lg,
+    paddingTop: 54,
+    paddingBottom: 40,
+  },
+  progressHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+  progressTitle: {
+    flex: 1,
+    alignItems: "flex-end",
+    gap: 4,
+  },
+  scoreHero: {
+    alignItems: "center",
+    gap: 8,
+  },
+  scoreOrb: {
+    width: 220,
+    height: 220,
+    backgroundColor: "transparent",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "visible",
+  },
+  scoreCenter: {
+    position: "absolute",
+    width: 176,
+    height: 176,
+    borderRadius: 88,
+    backgroundColor: t.colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  centerText: {
+    width: "100%",
+    textAlign: "center",
+  },
+  hadithTitle: {
+    textAlign: "center",
+    width: "100%",
+    marginBottom: 10,
+  },
+  hadithSource: {
+    textAlign: "center",
+    width: "100%",
+    writingDirection: "rtl",
+    marginTop: 12,
+  },
+  ascentSection: {
+    gap: t.spacing.md,
+  },
+  ascentHeading: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: t.spacing.sm,
+  },
+  ascentList: {
+    borderRightWidth: 3,
+    borderRightColor: t.colors.primarySoft,
+    paddingRight: 16,
+    gap: t.spacing.sm,
+  },
+  ascentStep: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: t.spacing.sm,
+  },
+  stepMarker: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: t.colors.primary,
+  },
+  stepCard: {
+    flex: 1,
+    minHeight: 64,
+    borderRadius: t.radius.sm,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surface,
+    justifyContent: "center",
+    alignItems: "flex-end",
+    paddingHorizontal: t.spacing.md,
   },
   spacer: { height: 12 },
   modalBackdrop: {

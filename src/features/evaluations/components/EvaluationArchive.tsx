@@ -1,4 +1,5 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
+import { Feather } from "@expo/vector-icons";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuran } from "@/hooks/useQuran";
@@ -54,6 +55,7 @@ export const EvaluationArchive = memo(function EvaluationArchive({
   const f = useEvaluationArchive();
   const insets = useSafeAreaInsets();
   const parent = q.membership?.role === "guardian";
+  const [page, setPage] = useState(0);
   const linkedStudentIds = useMemo(
     () =>
       new Set(
@@ -93,10 +95,16 @@ export const EvaluationArchive = memo(function EvaluationArchive({
       ...months.map((value) => ({ value, label: monthLabel(value) })),
     ];
   }, [e.records, linkedStudentIds]);
+  const pageCount = Math.ceil(f.records.length / 5);
+  const currentPage = Math.min(page, Math.max(0, pageCount - 1));
+  const visibleRecords = useMemo(
+    () => f.records.slice(currentPage * 5, currentPage * 5 + 5),
+    [f.records, currentPage],
+  );
   return (
     <FlatList
       style={styles.flex}
-      data={f.records}
+      data={visibleRecords}
       keyExtractor={(r) => r.id}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
@@ -133,7 +141,10 @@ export const EvaluationArchive = memo(function EvaluationArchive({
                       key={choice.value}
                       accessibilityRole="button"
                       accessibilityState={{ selected: f.studentId === choice.value }}
-                      onPress={() => f.setStudentId(choice.value)}
+                      onPress={() => {
+                        f.setStudentId(choice.value);
+                        setPage(0);
+                      }}
                       style={[
                         styles.chip,
                         f.studentId === choice.value ? styles.selected : null,
@@ -159,7 +170,10 @@ export const EvaluationArchive = memo(function EvaluationArchive({
                       key={choice.value}
                       accessibilityRole="button"
                       accessibilityState={{ selected: f.month === choice.value }}
-                      onPress={() => f.setMonth(choice.value)}
+                      onPress={() => {
+                        f.setMonth(choice.value);
+                        setPage(0);
+                      }}
                       style={[
                         styles.chip,
                         f.month === choice.value ? styles.selected : null,
@@ -185,13 +199,19 @@ export const EvaluationArchive = memo(function EvaluationArchive({
                   label="بحث بالاسم أو السورة أو الإمام أو التاريخ"
                   placeholder="اسم التلميذ أو YYYY-MM-DD"
                   value={f.search}
-                  onChangeText={f.setSearch}
+                  onChangeText={(value) => {
+                    f.setSearch(value);
+                    setPage(0);
+                  }}
                 />
                 <ChoicePicker
                   label="التلميذ"
                   value={f.studentId}
                   choices={children}
-                  onChange={f.setStudentId}
+                  onChange={(value) => {
+                    f.setStudentId(value);
+                    setPage(0);
+                  }}
                 />
                 <View style={styles.rail}>
                   <FlatList
@@ -204,7 +224,10 @@ export const EvaluationArchive = memo(function EvaluationArchive({
                       <Pressable
                         accessibilityRole="button"
                         accessibilityState={{ selected: f.status === item.value }}
-                        onPress={() => f.setStatus(item.value)}
+                        onPress={() => {
+                          f.setStatus(item.value);
+                          setPage(0);
+                        }}
                         style={({ pressed }) => [
                           styles.chip,
                           f.status === item.value ? styles.selected : null,
@@ -242,6 +265,51 @@ export const EvaluationArchive = memo(function EvaluationArchive({
               : "ابدأ تقييمًا جديدًا أو غيّر التصفية."
           }
         />
+      }
+      ListFooterComponent={
+        pageCount > 1 ? (
+          <View style={styles.pagination}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="الصفحة السابقة"
+              disabled={currentPage === 0}
+              onPress={() => setPage((value) => Math.max(0, value - 1))}
+              style={[
+                styles.pageButton,
+                currentPage === 0 ? styles.pageDisabled : null,
+              ]}
+            >
+              <Feather
+                name="chevron-right"
+                size={20}
+                color={t.colors.primary}
+              />
+            </Pressable>
+            <Copy bold>
+              {currentPage + 1} / {pageCount}
+            </Copy>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="الصفحة التالية"
+              disabled={currentPage >= pageCount - 1}
+              onPress={() =>
+                setPage((value) => Math.min(pageCount - 1, value + 1))
+              }
+              style={[
+                styles.pageButton,
+                currentPage >= pageCount - 1
+                  ? styles.pageDisabled
+                  : null,
+              ]}
+            >
+              <Feather
+                name="chevron-left"
+                size={20}
+                color={t.colors.primary}
+              />
+            </Pressable>
+          </View>
+        ) : undefined
       }
       ItemSeparatorComponent={() => <View style={styles.spacer} />}
       renderItem={({ item }) => (
@@ -350,5 +418,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: t.spacing.sm,
   },
+  pagination: {
+    minHeight: 56,
+    flexDirection: "row-reverse",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: t.spacing.md,
+  },
+  pageButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pageDisabled: { opacity: 0.35 },
   spacer: { height: t.spacing.md },
 });

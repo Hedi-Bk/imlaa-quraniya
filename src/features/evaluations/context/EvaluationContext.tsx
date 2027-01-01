@@ -68,7 +68,11 @@ interface EvaluationContextValue {
   undo: (id: string) => void;
   startCorrection: () => void;
   cancelCorrection: () => void;
-  approve: (tajweed: string, reason: string) => Promise<boolean>;
+  approve: (
+    tajweed: string,
+    reason: string,
+    memorizationStatus: "mastered" | "retry",
+  ) => Promise<boolean>;
   canEdit: (record: EvaluationRecord) => boolean;
 }
 export const EvaluationContext = createContext<
@@ -421,7 +425,11 @@ export function EvaluationProvider({ children }: { children: ReactNode }) {
     setUndone([]);
   }, []);
   const approve = useCallback(
-    async (tajweed: string, reason: string) => {
+    async (
+      tajweed: string,
+      reason: string,
+      memorizationStatus: "mastered" | "retry",
+    ) => {
       const current = activeRef.current;
       if (!current || pendingRef.current) return false;
       const gen = generation.current;
@@ -434,6 +442,7 @@ export function EvaluationProvider({ children }: { children: ReactNode }) {
           reason,
           correction ? added : [],
           correction ? undone : [],
+          memorizationStatus,
         );
         if (gen !== generation.current) return false;
         let pushPending = false;

@@ -35,6 +35,7 @@ export function MoreScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [assistantsOpen, setAssistantsOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [time, setTime] = useState("");
   const [imamName, setImamName] = useState("");
@@ -69,33 +70,78 @@ export function MoreScreen() {
       showAlert("تعذر فتح التطبيق", "تحقق من رقم الاتصال أو استخدمه مباشرة.");
     }
   }
+  async function logout() {
+    let pushCleanupError: string | null = null;
+    try {
+      pushCleanupError = await unregisterPushToken();
+    } catch (error) {
+      pushCleanupError =
+        error instanceof Error ? error.message : "تعذر إلغاء التسجيل";
+    }
+    const ok = await q.run(signOut, { refresh: false });
+    if (ok) {
+      if (pushCleanupError)
+        emitToast(
+          "تم تسجيل الخروج، لكن تعذر إلغاء تسجيل إشعارات هذا الهاتف.",
+          "error",
+        );
+      router.replace("/welcome" as Href);
+    }
+  }
   return (
-    <Screen
-      title="المزيد"
-      subtitle="المؤسسة، التواصل وإعدادات الحساب"
-      showHeaderActions={false}
-      showBackButton
-    >
-      <Card>
-        <View style={styles.identity}>
-          <View style={styles.mark}>
-            <Image
-              source={require("@/assets/images/logo_estiqama.jpeg")}
-              style={styles.logo}
-              contentFit="contain"
-            />
-          </View>
-          <View style={styles.flex}>
-            <Copy bold size={22}>
-              {q.institution?.name || "جامع الاستقامة بمساكن"}
-            </Copy>
-            <Copy color={t.colors.subtle} size={14}>
-              مساكن · تونس
-            </Copy>
-          </View>
+    <Screen showHeader={false} showHeaderActions={false}>
+      <View style={styles.topBar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="تسجيل الخروج"
+          disabled={q.busy}
+          onPress={() => void logout()}
+          style={({ pressed }) => [
+            styles.signOut,
+            { opacity: pressed || q.busy ? 0.6 : 1 },
+          ]}
+        >
+          <Feather name="log-out" size={18} color={t.colors.surface} />
+          <Copy bold size={14} color={t.colors.surface}>
+            تسجيل الخروج
+          </Copy>
+        </Pressable>
+        <View style={styles.topRight}>
+          <Copy bold size={28} style={styles.pageTitle}>
+            المزيد
+          </Copy>
+          <Pressable
+            accessibilityLabel="العودة إلى الصفحة السابقة"
+            accessibilityRole="button"
+            onPress={() =>
+              router.canGoBack()
+                ? router.back()
+                : router.replace("/(tabs)")
+            }
+            style={({ pressed }) => [
+              styles.backButton,
+              { opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Feather name="arrow-right" size={20} color={t.colors.brown} />
+          </Pressable>
         </View>
-      </Card>
-      <Section title="أقسام المؤسسة" />
+      </View>
+      <View style={styles.identity}>
+        <View style={styles.mark}>
+          <Image
+            source={require("@/assets/images/logo_estiqama.jpeg")}
+            style={styles.logo}
+            contentFit="contain"
+          />
+        </View>
+        <Copy bold size={24} style={styles.identityName}>
+          {q.institution?.name || "جامع الاستقامة بمساكن"}
+        </Copy>
+        <Copy color={t.colors.subtle} size={14}>
+          مساكن · تونس
+        </Copy>
+      </View>
       <View style={styles.menu}>
         <MenuRow
           icon="award"
@@ -103,14 +149,6 @@ export function MoreScreen() {
           hint="الصيفية والشتوية"
           onPress={() => router.push("/competitions")}
         />
-        {guardian ? (
-          <MenuRow
-            icon="bell"
-            title="الإشعارات"
-            hint={`${q.notices.length} إشعارات داخل التطبيق`}
-            onPress={() => router.push("/notifications")}
-          />
-        ) : null}
         {admin ? (
           <MenuRow
             icon="settings"
@@ -205,78 +243,59 @@ export function MoreScreen() {
       {canContactInstitution ? (
         <>
           <Section title="تواصل مع المؤسسة" />
-          <Card>
-            <Copy bold size={25} style={styles.number}>
-              +216 {q.institution?.phone || "28614006"}
-            </Copy>
-            <Button
-              label="واتساب المؤسسة"
+          <View style={styles.menu}>
+            <MenuRow
               icon="message-circle"
-              tone="success"
+              title="واتساب المؤسسة"
+              hint={`+216 ${q.institution?.phone || "28614006"}`}
               onPress={() => void contact(true)}
             />
-            <Button
-              label="اتصال هاتفي"
+            <MenuRow
               icon="phone"
-              tone="secondary"
+              title="اتصال هاتفي"
+              hint="الاتصال بالمؤسسة مباشرة"
               onPress={() => void contact(false)}
             />
-          </Card>
+          </View>
         </>
       ) : null}
       {q.membership?.role === "guardian" ? (
         <>
           <Section title="أمان الحساب" />
-          <Card>
-            <Field
-              label="كلمة سر جديدة"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              hint="8 أحرف على الأقل."
-              style={styles.ltr}
-            />
-            <Button
-              label="حفظ كلمة السر"
+          <View style={styles.menu}>
+            <MenuRow
               icon="lock"
-              loading={q.busy}
-              disabled={password.length < 8}
-              onPress={() =>
-                void q.run(async () => {
-                  await changePassword(password);
-                  setPassword("");
-                })
-              }
+              title="تغيير كلمة السر"
+              hint={passwordOpen ? "أدخل كلمة سر جديدة" : "حماية حساب الولي"}
+              onPress={() => setPasswordOpen((value) => !value)}
             />
-          </Card>
+          </View>
+          {passwordOpen ? (
+            <Card>
+              <Field
+                label="كلمة سر جديدة"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                hint="8 أحرف على الأقل."
+                style={styles.ltr}
+              />
+              <Button
+                label="حفظ كلمة السر"
+                icon="lock"
+                loading={q.busy}
+                disabled={password.length < 8}
+                onPress={() =>
+                  void q.run(async () => {
+                    await changePassword(password);
+                    setPassword("");
+                  })
+                }
+              />
+            </Card>
+          ) : null}
         </>
       ) : null}
-      <Button
-        label="تسجيل الخروج"
-        icon="log-out"
-        tone="secondary"
-        loading={q.busy}
-        onPress={() =>
-          void (async () => {
-            let pushCleanupError: string | null = null;
-            try {
-              pushCleanupError = await unregisterPushToken();
-            } catch (error) {
-              pushCleanupError =
-                error instanceof Error ? error.message : "تعذر إلغاء التسجيل";
-            }
-            const ok = await q.run(signOut, { refresh: false });
-            if (ok) {
-              if (pushCleanupError)
-                emitToast(
-                  "تم تسجيل الخروج، لكن تعذر إلغاء تسجيل إشعارات هذا الهاتف.",
-                  "error",
-                );
-              router.replace("/welcome" as Href);
-            }
-          })()
-        }
-      />
     </Screen>
   );
 }
@@ -312,17 +331,61 @@ function MenuRow({
   );
 }
 const styles = StyleSheet.create({
-  identity: { flexDirection: "row-reverse", gap: 14, alignItems: "center" },
+  topBar: {
+    minHeight: 58,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 18,
+    marginBottom: 14,
+  },
+  signOut: {
+    minHeight: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    borderRadius: 21,
+    backgroundColor: t.colors.danger,
+  },
+  topRight: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+  },
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: t.colors.surface,
+  },
+  pageTitle: {
+    textAlign: "right",
+  },
+  identity: {
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingTop: 18,
+    paddingBottom: 18,
+  },
   mark: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
     overflow: "hidden",
-    backgroundColor: t.colors.primarySoft,
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },
   logo: { width: "100%", height: "100%" },
+  identityName: {
+    width: "100%",
+    textAlign: "center",
+  },
   flex: { flex: 1 },
   menu: {
     backgroundColor: t.colors.surface,

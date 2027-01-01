@@ -39,7 +39,7 @@ export function DashboardScreen() {
         .slice(0, 5)
     : [];
   return (
-    <Screen title="الرئيسية" subtitle={q.institution?.name ?? ""}>
+    <Screen title="الرئيسية">
       <View style={styles.greeting}>
         <View>
           <Copy color={t.colors.subtle} size={14}>

@@ -75,7 +75,7 @@ export const EvaluationSetup = memo(function EvaluationSetup({
           choices={studentChoices}
           onChange={f.setStudentId}
         />
-        <Copy bold>السور المسموح بها في حلقة التلميذ</Copy>
+        <Copy bold>سورة اختبار اقرا وارتقي</Copy>
         {!allowedSurahChoices.length ? (
           <Copy color={t.colors.danger}>
             لا توجد سور مبرمجة لهذه الحلقة. عدّل برنامج الحلقة أولًا.
@@ -87,13 +87,7 @@ export const EvaluationSetup = memo(function EvaluationSetup({
               return (
                 <Pressable
                   key={surah.number}
-                  onPress={() =>
-                    f.setSelectedSurahs((current) =>
-                      current.includes(surah.number)
-                        ? current.filter((value) => value !== surah.number)
-                        : [...current, surah.number],
-                    )
-                  }
+                  onPress={() => f.setSelectedSurahs([surah.number])}
                   style={[styles.surah, selected ? styles.selectedChip : null]}
                 >
                   <Copy color={selected ? t.colors.surface : t.colors.brown}>
@@ -105,8 +99,7 @@ export const EvaluationSetup = memo(function EvaluationSetup({
           </View>
         )}
         <Copy color={t.colors.subtle}>
-          اختر من 1 إلى {allowedSurahChoices.length} سور؛ لا يمكن تقييم سورة
-          خارج برنامج الحلقة.
+          اختر سورة واحدة فقط من برنامج الحلقة للاختبار.
         </Copy>
         <Field
           label="تاريخ التقييم"

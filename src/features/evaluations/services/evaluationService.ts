@@ -80,6 +80,7 @@ export interface EvaluationRecord {
   approved_at: string | null;
   change_reason: string | null;
   selected_surah_numbers: number[];
+  memorization_status: "mastered" | "retry" | null;
 }
 export interface EvaluationBundle {
   evaluation: EvaluationRecord;
@@ -403,6 +404,7 @@ export async function commitEvaluation(
   reason = "",
   added: EvaluationEvent[] = [],
   undone: string[] = [],
+  memorizationStatus: "mastered" | "retry",
 ): Promise<EvaluationBundle> {
   const score = numeric(tajweed, "درجة التجويد", 20);
   const { data, error } = await client().rpc("q_commit_evaluation", {
@@ -416,6 +418,7 @@ export async function commitEvaluation(
       kind: e.kind,
     })),
     undone_ids: undone,
+    memorization_status: memorizationStatus,
   });
   check(error);
   return data as EvaluationBundle;

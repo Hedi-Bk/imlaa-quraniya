@@ -92,7 +92,11 @@ export function Screen({
                     onPress={() => router.push("/more" as Href)}
                     style={styles.iconButton}
                   >
-                    <Feather name="settings" size={20} color={t.colors.brown} />
+                    <Feather
+                      name="settings"
+                      size={20}
+                      color={t.colors.brown}
+                    />
                   </Pressable>
                   {q.membership?.role === "guardian" ? (
                     <Pressable
@@ -102,6 +106,18 @@ export function Screen({
                       style={styles.iconButton}
                     >
                       <Feather name="bell" size={20} color={t.colors.brown} />
+                      {q.notices.filter((notice) => !notice.read_at).length > 0 ? (
+                        <View style={styles.notificationBadge}>
+                          <Copy
+                            bold
+                            size={11}
+                            color={t.colors.surface}
+                            style={styles.notificationBadgeText}
+                          >
+                            {q.notices.filter((notice) => !notice.read_at).length}
+                          </Copy>
+                        </View>
+                      ) : null}
                     </Pressable>
                   ) : null}
                 </>
@@ -174,9 +190,26 @@ const styles = StyleSheet.create({
   iconButton: {
     width: 42,
     height: 42,
+    position: "relative",
     borderRadius: 21,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: t.colors.surface,
+  },
+  notificationBadge: {
+    position: "absolute",
+    top: -2,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: t.colors.danger,
+    borderWidth: 1,
+    borderColor: t.colors.surface,
+  },
+  notificationBadgeText: {
+    textAlign: "center",
   },
 });

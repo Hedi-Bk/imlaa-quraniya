@@ -48,13 +48,7 @@ export default function RootLayout() {
                     <Stack.Screen name="more" />
                     <Stack.Screen
                       name="notifications"
-                      options={{
-                        headerShown: true,
-                        title: "الإشعارات",
-                        headerTintColor: t.colors.brown,
-                        headerStyle: { backgroundColor: t.colors.background },
-                        headerTitleStyle: { fontFamily: t.fonts.bold },
-                      }}
+                      options={{ headerShown: false }}
                     />
                     <Stack.Screen
                       name="competitions"
