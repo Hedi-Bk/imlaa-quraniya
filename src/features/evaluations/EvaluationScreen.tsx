@@ -4,7 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAlert } from "@/shared/feedback";
 import { Screen } from "@/components/layout/Screen";
-import { Button, Copy, ErrorBox } from "@/components/ui/Primitives";
+import { Copy, ErrorBox } from "@/components/ui/Primitives";
 import { useQuran } from "@/hooks/useQuran";
 import { useEvaluations } from "@/features/evaluations/hooks/useEvaluations";
 import { MushafSourceCard } from "@/features/evaluations/components/MushafSourceCard";
@@ -24,6 +24,7 @@ export function EvaluationScreen() {
   const insets = useSafeAreaInsets();
   const parent = q.membership?.role === "guardian";
   const [workspace, setWorkspace] = useState<Workspace>("setup");
+  const [showArchiveBack, setShowArchiveBack] = useState(false);
   useEffect(() => {
     if (parent || params.view === "archive") setWorkspace("archive");
   }, [parent, params.view]);
@@ -45,6 +46,7 @@ export function EvaluationScreen() {
   }, [e.close, e.correction, showAlert]);
   const open = useCallback(
     (record: EvaluationRecord) => {
+      setShowArchiveBack(true);
       void e.open(record.id).then((ok) => {
         if (ok)
           setWorkspace(
@@ -63,8 +65,8 @@ export function EvaluationScreen() {
       title="تقييم القرآن الكريم"
       subtitle="قالون عن نافع · الحفظ والتجويد مستقلان"
       scroll={false}
-      showHeader={parent}
-      showHeaderActions={parent}
+      showHeader
+      showHeaderActions
       safeEdges={["bottom", "left", "right"]}
     >
       <ErrorBox message={e.error} />
@@ -73,7 +75,10 @@ export function EvaluationScreen() {
           <Tab
             label="تقييم جديد"
             selected={workspace === "setup"}
-            onPress={() => setWorkspace("setup")}
+            onPress={() => {
+              setShowArchiveBack(false);
+              setWorkspace("setup");
+            }}
           />
           <Tab
             label="الأرشيف"
@@ -86,13 +91,18 @@ export function EvaluationScreen() {
         <EvaluationReader
           onReview={() => setWorkspace("review")}
           onArchive={archive}
+          showArchiveBack={showArchiveBack}
         />
       ) : detail ? (
         <EvaluationReview
           readOnly={workspace === "detail" && !e.correction}
           onRead={() => setWorkspace("reader")}
-          onApproved={() => setWorkspace("detail")}
+          onApproved={() => {
+            setShowArchiveBack(true);
+            setWorkspace("detail");
+          }}
           onArchive={archive}
+          showArchiveBack={showArchiveBack}
         />
       ) : workspace === "archive" ? (
         <EvaluationArchive onOpen={open} />
@@ -109,14 +119,13 @@ export function EvaluationScreen() {
           ListHeaderComponent={
             <View style={styles.stack}>
               {!parent ? <MushafSourceCard /> : null}
-              <EvaluationSetup onStarted={() => setWorkspace("reader")} />
-              {e.records.some((r) => r.status === "draft") ? (
-                <Button
-                  label="استئناف مسودة سابقة من الأرشيف"
-                  tone="secondary"
-                  onPress={() => setWorkspace("archive")}
-                />
-              ) : null}
+              <EvaluationSetup
+                onStarted={() => {
+                  setShowArchiveBack(false);
+                  setWorkspace("reader");
+                }}
+                onResume={() => setWorkspace("archive")}
+              />
             </View>
           }
         />

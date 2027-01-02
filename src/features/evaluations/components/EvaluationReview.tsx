@@ -1,5 +1,6 @@
 import { memo, useCallback } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAlert } from "@/shared/feedback";
 import { useQuran } from "@/hooks/useQuran";
@@ -14,12 +15,14 @@ interface EvaluationReviewProps {
   onRead: () => void;
   onApproved: () => void;
   onArchive: () => void;
+  showArchiveBack?: boolean;
 }
 export const EvaluationReview = memo(function EvaluationReview({
   readOnly = false,
   onRead,
   onApproved,
   onArchive,
+  showArchiveBack = false,
 }: EvaluationReviewProps) {
   const q = useQuran();
   const e = useEvaluations();
@@ -88,10 +91,26 @@ export const EvaluationReview = memo(function EvaluationReview({
       ListHeaderComponent={
         <View style={styles.stack}>
           <Card>
-            <Copy bold size={23}>
-              {q.students.find((s) => s.id === record.student_id)?.full_name ??
-                "التلميذ"}
-            </Copy>
+            <View style={styles.detailHeader}>
+              {showArchiveBack ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="العودة إلى الأرشيف"
+                  disabled={e.pendingCount > 0}
+                  onPress={onArchive}
+                  style={({ pressed }) => [
+                    styles.backButton,
+                    { opacity: pressed || e.pendingCount > 0 ? 0.6 : 1 },
+                  ]}
+                >
+                  <Feather name="arrow-right" size={20} color={t.colors.brown} />
+                </Pressable>
+              ) : null}
+              <Copy bold size={23} style={styles.flex}>
+                {q.students.find((s) => s.id === record.student_id)?.full_name ??
+                  "التلميذ"}
+              </Copy>
+            </View>
             <Copy color={t.colors.subtle}>
               {dateLabel(record.session_date)} · {record.evaluator_name}
             </Copy>
@@ -111,20 +130,11 @@ export const EvaluationReview = memo(function EvaluationReview({
                   : "المرة القادمة ان شاء الله"}
               </Copy>
             ) : null}
-            <Copy
-              color={
-                record.status === "draft" ? t.colors.primary : t.colors.success
-              }
-              bold
-            >
-              {e.correction
-                ? "تصحيح نتيجة معتمدة · لا يتغير عرض الولي حتى الاعتماد"
-                : record.status === "draft"
-                  ? "مسودة · غير ظاهرة للولي"
-                  : record.status === "amended"
-                    ? "نتيجة معدّلة ومعتمدة"
-                    : "نتيجة معتمدة"}
-            </Copy>
+            {e.correction ? (
+              <Copy color={t.colors.primary} bold>
+                تصحيح نتيجة معتمدة · لا يتغير عرض الولي حتى الاعتماد
+              </Copy>
+            ) : null}
             <View style={styles.grades}>
               <View style={styles.grade}>
                 <Copy bold size={29} color={t.colors.primary}>
@@ -275,12 +285,6 @@ export const EvaluationReview = memo(function EvaluationReview({
                 {record.updated_at.slice(11, 16)} UTC · {record.updated_by_name}
               </Copy>
             ) : null}
-            <Button
-              label="العودة إلى الأرشيف"
-              tone="secondary"
-              disabled={e.pendingCount > 0}
-              onPress={onArchive}
-            />
           </Card>
           <Copy bold size={20}>
             وقائع التنبيه والخطأ · {e.events.filter((v) => !v.undone_at).length}
@@ -373,6 +377,19 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { gap: t.spacing.md },
   stack: { gap: t.spacing.md, marginBottom: t.spacing.md },
+  detailHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: t.spacing.sm,
+  },
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: t.colors.background,
+  },
   grades: { flexDirection: "row-reverse", gap: t.spacing.sm },
   grade: {
     flex: 1,

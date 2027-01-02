@@ -67,7 +67,7 @@ export function useEvaluationSetup() {
   const preview = useMemo(() => {
     if (!e.catalog) return { range: [], error: "" };
     if (!selectedSurahs.length)
-      return { range: [], error: "اختر سورة واحدة على الأقل من برنامج الحلقة" };
+      return { range: [], error: "" };
     try {
       const range = e.catalog.ayahs.filter((ayah) =>
         selectedSurahs.includes(ayah.surah_number),

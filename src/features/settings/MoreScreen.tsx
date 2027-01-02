@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   View,
   Pressable,
@@ -12,8 +12,6 @@ import { Screen } from "@/components/layout/Screen";
 import { Copy, Button, Card, Field, Section } from "@/components/ui/Primitives";
 import { useQuran } from "@/hooks/useQuran";
 import {
-  saveSettings,
-  saveMembershipName,
   signOut,
   phoneNumber,
   changePassword,
@@ -21,7 +19,6 @@ import {
 import { emitToast, useAlert } from "@/shared/feedback";
 import { unregisterPushToken } from "@/infrastructure/push/pushService";
 import { theme as t } from "@/constants/theme";
-import { AssistantManagement } from "@/features/assistants/AssistantManagement";
 export function MoreScreen() {
   const q = useQuran();
   const router = useRouter();
@@ -30,36 +27,8 @@ export function MoreScreen() {
   const guardian = q.membership?.role === "guardian";
   const canContactInstitution =
     q.membership?.role === "assistant" || guardian;
-  const [settings, setSettings] = useState(false);
-  const showSettings = settings;
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [assistantsOpen, setAssistantsOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [password, setPassword] = useState("");
-  const [time, setTime] = useState("");
-  const [imamName, setImamName] = useState("");
-  const [weeklyDays, setWeeklyDays] = useState<number[]>([6, 0]);
-  const dayOptions = [
-    { value: 6, label: "السبت" },
-    { value: 0, label: "الأحد" },
-    { value: 1, label: "الاثنين" },
-    { value: 2, label: "الثلاثاء" },
-    { value: 3, label: "الأربعاء" },
-    { value: 4, label: "الخميس" },
-    { value: 5, label: "الجمعة" },
-  ];
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    if (q.institution) {
-      setName(q.institution.name ?? "");
-      setPhone(q.institution.phone || "28614006");
-      setTime(q.institution.session_time ?? "");
-      setWeeklyDays(q.institution.weekly_days?.length ? q.institution.weekly_days : [6, 0]);
-    }
-    setImamName(q.membership?.display_name ?? "");
-  }, [q.institution, q.membership, settings]);
-  /* eslint-enable react-hooks/set-state-in-effect */
   async function contact(whatsapp: boolean) {
     try {
       const p = phoneNumber(q.institution?.phone ?? "28614006");
@@ -154,9 +123,7 @@ export function MoreScreen() {
             icon="settings"
             title="إعدادات المؤسسة"
             hint="الاسم، الاتصال، والدورات العامة"
-            onPress={() => {
-              setSettings((v) => !v);
-            }}
+            onPress={() => router.push("/institution-settings")}
           />
         ) : null}
         {admin ? (
@@ -164,82 +131,10 @@ export function MoreScreen() {
             icon="user-check"
             title="إدارة الأئمة المساعدين"
             hint="الحسابات والصلاحيات والحلقات"
-            onPress={() => {
-              setSettings(false);
-              setAssistantsOpen((value) => !value);
-            }}
+            onPress={() => router.push("/assistant-management")}
           />
         ) : null}
       </View>
-      {admin && assistantsOpen ? <AssistantManagement /> : null}
-      {admin && showSettings ? (
-        <>
-          <Section title="إعدادات المؤسسة" />
-          <Card>
-            <Field
-              label="اسم الإمام الظاهر في لوحة dashboard"
-              value={imamName}
-              onChangeText={setImamName}
-            />
-            <Field label="اسم المؤسسة" value={name} onChangeText={setName} />
-            <Field
-              label="رقم الاتصال الرسمي"
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-              style={styles.ltr}
-            />
-            <Field
-              label="التوقيت الأسبوعي العام"
-              value={time}
-              onChangeText={setTime}
-            />
-            <Copy bold>أيام الحلقة الأسبوعية</Copy>
-            <View style={styles.dayOptions}>
-              {dayOptions.map((day) => {
-                const active = weeklyDays.includes(day.value);
-                return (
-                  <Pressable
-                    key={day.value}
-                    onPress={() => {
-                      if (active) {
-                        if (weeklyDays.length > 1)
-                          setWeeklyDays((current) =>
-                            current.filter((value) => value !== day.value),
-                          );
-                      } else {
-                        setWeeklyDays((current) => [...current, day.value]);
-                      }
-                    }}
-                    style={[styles.dayOption, active ? styles.dayOptionActive : null]}
-                  >
-                    <Copy color={active ? t.colors.surface : t.colors.brown}>
-                      {day.label}
-                    </Copy>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Button
-              label="حفظ الإعدادات"
-              loading={q.busy}
-              onPress={() =>
-                void q.run(() =>
-                  Promise.all([
-                    saveSettings(q.institution!.id, {
-                      name,
-                      phone,
-                      session_time: time,
-                      weekly_days: weeklyDays,
-                    }),
-                    saveMembershipName(q.membership!.user_id, imamName),
-                  ]),
-                )
-              }
-            />
-          </Card>
-        </>
-      ) : null}
       {canContactInstitution ? (
         <>
           <Section title="تواصل مع المؤسسة" />
@@ -304,11 +199,13 @@ function MenuRow({
   title,
   hint,
   onPress,
+  open,
 }: {
   icon: keyof typeof Feather.glyphMap;
   title: string;
   hint: string;
   onPress: () => void;
+  open?: boolean;
 }) {
   return (
     <Pressable
@@ -326,7 +223,11 @@ function MenuRow({
           {hint}
         </Copy>
       </View>
-      <Feather name="chevron-left" color={t.colors.subtle} size={19} />
+      <Feather
+        name={open ? "chevron-down" : "chevron-left"}
+        color={t.colors.subtle}
+        size={19}
+      />
     </Pressable>
   );
 }
@@ -402,6 +303,17 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     borderBottomWidth: 1,
     borderBottomColor: t.colors.border,
+  },
+  toggleSection: {
+    backgroundColor: t.colors.surface,
+  },
+  toggleContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.border,
+    backgroundColor: t.colors.background,
   },
   menuIcon: {
     width: 48,

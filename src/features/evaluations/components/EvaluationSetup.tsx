@@ -15,9 +15,11 @@ import { ChoicePicker } from "@/components/ui/ChoicePicker";
 import { theme as t } from "@/constants/theme";
 interface EvaluationSetupProps {
   onStarted: () => void;
+  onResume: () => void;
 }
 export const EvaluationSetup = memo(function EvaluationSetup({
   onStarted,
+  onResume,
 }: EvaluationSetupProps) {
   const q = useQuran();
   const e = useEvaluations();
@@ -66,9 +68,45 @@ export const EvaluationSetup = memo(function EvaluationSetup({
   return (
     <View style={styles.stack}>
       <Card>
-        <Copy bold size={22}>
-          إعداد تقييم جديد
-        </Copy>
+        <View style={styles.setupHeader}>
+          <Copy bold size={22} style={styles.flex}>
+            إعداد تقييم جديد
+          </Copy>
+          {q.membership?.role === "imam" ? (
+            <Button
+              label={
+                settings
+                  ? "إغلاق إعداد درجة البداية"
+                  : "إعداد درجة البداية المعتمدة"
+              }
+              tone="secondary"
+              icon="settings"
+              compact
+              onPress={() => setSettings((v) => !v)}
+            />
+          ) : null}
+        </View>
+        {settings && q.membership?.role === "imam" ? (
+          <View style={styles.settingsPanel}>
+            <Field
+              label="درجة البداية الافتراضية (0–20)"
+              value={f.initialScore}
+              onChangeText={f.setInitialScore}
+              keyboardType="decimal-pad"
+              style={styles.ltr}
+            />
+            <Copy color={t.colors.subtle}>
+              تُطبق على التقييمات الجديدة فقط؛ تبقى قاعدة كل تقييم سابق
+              محفوظة.
+            </Copy>
+            <Button
+              label="حفظ درجة البداية"
+              tone="secondary"
+              loading={q.busy}
+              onPress={() => void f.saveInitialScore()}
+            />
+          </View>
+        ) : null}
         <ChoicePicker
           label="التلميذ"
           value={f.studentId}
@@ -139,47 +177,32 @@ export const EvaluationSetup = memo(function EvaluationSetup({
             })
           }
         />
-      </Card>
-      {q.membership?.role === "imam" ? (
-        <Card>
+        {e.records.some((r) => r.status === "draft") ? (
           <Button
-            label={
-              settings
-                ? "إغلاق إعداد درجة البداية"
-                : "إعداد درجة البداية المعتمدة"
-            }
+            label="استئناف مسودة سابقة من الأرشيف"
             tone="secondary"
-            icon="settings"
-            onPress={() => setSettings((v) => !v)}
+            icon="archive"
+            onPress={onResume}
           />
-          {settings ? (
-            <>
-              <Field
-                label="درجة البداية الافتراضية (0–20)"
-                value={f.initialScore}
-                onChangeText={f.setInitialScore}
-                keyboardType="decimal-pad"
-                style={styles.ltr}
-              />
-              <Copy color={t.colors.subtle}>
-                تُطبق على التقييمات الجديدة فقط؛ تبقى قاعدة كل تقييم سابق
-                محفوظة.
-              </Copy>
-              <Button
-                label="حفظ درجة البداية"
-                tone="secondary"
-                loading={q.busy}
-                onPress={() => void f.saveInitialScore()}
-              />
-            </>
-          ) : null}
-        </Card>
-      ) : null}
+        ) : null}
+      </Card>
     </View>
   );
 });
 const styles = StyleSheet.create({
   stack: { gap: t.spacing.md },
+  flex: { flex: 1 },
+  setupHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: t.spacing.sm,
+  },
+  settingsPanel: {
+    gap: t.spacing.md,
+    padding: t.spacing.md,
+    borderRadius: t.radius.sm,
+    backgroundColor: t.colors.primarySoft,
+  },
   segment: {
     flexDirection: "row-reverse",
     padding: t.spacing.xs,

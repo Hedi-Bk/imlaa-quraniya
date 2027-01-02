@@ -13,10 +13,12 @@ import type { QuranAyah } from "@/features/evaluations/services/evaluationServic
 interface EvaluationReaderProps {
   onReview: () => void;
   onArchive: () => void;
+  showArchiveBack?: boolean;
 }
 export const EvaluationReader = memo(function EvaluationReader({
   onReview,
   onArchive,
+  showArchiveBack = false,
 }: EvaluationReaderProps) {
   const e = useEvaluations();
   const q = useQuran();
@@ -67,11 +69,13 @@ export const EvaluationReader = memo(function EvaluationReader({
           loading={e.catalogLoading}
           onPress={() => void e.reloadCatalog()}
         />
-        <Button
-          label="العودة إلى الأرشيف"
-          tone="secondary"
-          onPress={onArchive}
-        />
+        {showArchiveBack ? (
+          <Button
+            label="العودة إلى الأرشيف"
+            tone="secondary"
+            onPress={onArchive}
+          />
+        ) : null}
       </View>
     );
   const student = q.students.find(
@@ -83,6 +87,20 @@ export const EvaluationReader = memo(function EvaluationReader({
         style={[styles.overview, landscape ? styles.compactOverview : null]}
       >
         <View style={styles.row}>
+          {showArchiveBack ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="العودة إلى الأرشيف"
+              disabled={e.pendingCount > 0}
+              onPress={onArchive}
+              style={({ pressed }) => [
+                styles.backButton,
+                { opacity: pressed || e.pendingCount > 0 ? 0.6 : 1 },
+              ]}
+            >
+              <Feather name="arrow-right" size={20} color={t.colors.brown} />
+            </Pressable>
+          ) : null}
           <View style={styles.flex}>
             <Copy bold size={21}>
               {student?.full_name ?? "التلميذ"}
@@ -213,7 +231,7 @@ export const EvaluationReader = memo(function EvaluationReader({
             onPress={onReview}
           />
         </View>
-        {!landscape ? (
+        {!landscape && showArchiveBack ? (
           <Pressable
             onPress={onArchive}
             disabled={e.pendingCount > 0}
@@ -356,6 +374,14 @@ const MarkButton = memo(function MarkButton({
 });
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: t.colors.background,
+  },
   compactOverview: { padding: t.spacing.sm },
   landscapeActions: { flexDirection: "row-reverse", alignItems: "center" },
   overview: {

@@ -61,6 +61,18 @@ export default function RootLayout() {
                       }}
                     />
                     <Stack.Screen
+                      name="institution-settings"
+                      options={{
+                        headerShown: false,
+                      }}
+                    />
+                    <Stack.Screen
+                      name="assistant-management"
+                      options={{
+                        headerShown: false,
+                      }}
+                    />
+                    <Stack.Screen
                       name="evaluation"
                       options={{
                         headerShown: true,

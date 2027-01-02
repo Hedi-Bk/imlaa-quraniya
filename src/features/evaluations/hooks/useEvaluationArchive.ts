@@ -7,7 +7,7 @@ export function useEvaluationArchive() {
   const e = useEvaluations();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<
-    "all" | "draft" | "approved" | "amended"
+    "all" | "mastered" | "retry"
   >("all");
   const [studentId, setStudentId] = useState("all");
   const [month, setMonth] = useState("all");
@@ -26,7 +26,7 @@ export function useEvaluationArchive() {
         (q.membership?.role !== "guardian" ||
           r.status === "approved" ||
           r.status === "amended") &&
-        (status === "all" || r.status === status) &&
+        (status === "all" || r.memorization_status === status) &&
         (studentId === "all" || r.student_id === studentId) &&
         (month === "all" || r.session_date.slice(0, 7) === month) &&
         (!term ||

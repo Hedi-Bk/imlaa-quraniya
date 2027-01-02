@@ -31,9 +31,14 @@ const emptyPermissions: Assistant["permissions"] = {
   can_view_reports: false,
 };
 
-export function AssistantManagement() {
+export function AssistantManagement({
+  hideTitle = false,
+}: {
+  hideTitle?: boolean;
+} = {}) {
   const q = useQuran();
   const { showAlert } = useAlert();
+  const [createOpen, setCreateOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -71,45 +76,82 @@ export function AssistantManagement() {
     /^\S+@\S+\.\S+$/.test(profileEmail.trim()) &&
     (!profilePassword || profilePassword.length >= 8);
 
+  if (createOpen) {
+    return (
+      <View style={styles.createPage}>
+        <View style={styles.pageHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="العودة إلى الأئمة المساعدين"
+            onPress={() => setCreateOpen(false)}
+            style={({ pressed }) => [
+              styles.backButton,
+              { opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Feather name="arrow-right" size={20} color={t.colors.brown} />
+          </Pressable>
+          <Copy bold size={22}>إنشاء إمام مساعد</Copy>
+        </View>
+        <Card>
+          <Field label="الاسم" value={displayName} onChangeText={setDisplayName} />
+          <Field
+            label="البريد الإلكتروني"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            style={styles.ltr}
+          />
+          <Field
+            label="كلمة السر المؤقتة"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            style={styles.ltr}
+          />
+          <Button
+            label="إنشاء الحساب"
+            icon="user-plus"
+            loading={q.busy}
+            disabled={!canCreate}
+            onPress={() =>
+              void q.run(async () => {
+                await createAssistant({ email, password, displayName });
+                setEmail("");
+                setPassword("");
+                setDisplayName("");
+                setCreateOpen(false);
+              })
+            }
+          />
+          <Copy size={13} color={t.colors.subtle}>
+            الحساب يُنشأ على Supabase، ولا تُحفظ كلمة السر داخل التطبيق.
+          </Copy>
+        </Card>
+      </View>
+    );
+  }
+
   return (
     <>
-      <Section title="إدارة الأئمة المساعدين" />
-      <Card>
-        <Copy bold>إنشاء حساب إمام مساعد</Copy>
-        <Field label="الاسم" value={displayName} onChangeText={setDisplayName} />
-        <Field
-          label="البريد الإلكتروني"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          style={styles.ltr}
-        />
-        <Field
-          label="كلمة السر المؤقتة"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          style={styles.ltr}
-        />
-        <Button
-          label="إنشاء الحساب"
-          icon="user-plus"
-          loading={q.busy}
-          disabled={!canCreate}
-          onPress={() =>
-            void q.run(async () => {
-              await createAssistant({ email, password, displayName });
-              setEmail("");
-              setPassword("");
-              setDisplayName("");
-            })
-          }
-        />
-        <Copy size={13} color={t.colors.subtle}>
-          الحساب يُنشأ على Supabase، ولا تُحفظ كلمة السر داخل التطبيق.
-        </Copy>
-      </Card>
+      <View style={styles.listHeader}>
+        {!hideTitle ? <Section title="إدارة الأئمة المساعدين" /> : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="إنشاء إمام مساعد"
+          onPress={() => setCreateOpen(true)}
+          style={({ pressed }) => [
+            styles.addButton,
+            { opacity: pressed ? 0.72 : 1 },
+          ]}
+        >
+          <Feather name="plus" size={18} color={t.colors.surface} />
+          <Copy bold size={14} color={t.colors.surface}>
+            إضافة مساعد
+          </Copy>
+        </Pressable>
+      </View>
       {q.assistants.map((assistant) => (
         <Card key={assistant.user_id}>
           <View style={styles.assistantHeader}>
@@ -265,6 +307,37 @@ export function AssistantManagement() {
 
 const styles = StyleSheet.create({
   ltr: { textAlign: "left", writingDirection: "ltr" },
+  createPage: { gap: 12 },
+  pageHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 10,
+  },
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: t.colors.surface,
+  },
+  listHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    marginBottom: t.spacing.md,
+  },
+  addButton: {
+    minHeight: 42,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: t.radius.pill,
+    backgroundColor: t.colors.primary,
+  },
   row: { flexDirection: "row-reverse", alignItems: "center", gap: 12 },
   flex: { flex: 1 },
   assistantHeader: {

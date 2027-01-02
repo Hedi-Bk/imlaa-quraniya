@@ -6,7 +6,6 @@ import { useQuran } from "@/hooks/useQuran";
 import { useEvaluations } from "@/features/evaluations/hooks/useEvaluations";
 import { useEvaluationArchive } from "@/features/evaluations/hooks/useEvaluationArchive";
 import { Card, Copy, Empty, Field } from "@/components/ui/Primitives";
-import { ChoicePicker } from "@/components/ui/ChoicePicker";
 import { MushafSourceCard } from "@/features/evaluations/components/MushafSourceCard";
 import {
   rangeLabel,
@@ -19,9 +18,8 @@ interface EvaluationArchiveProps {
 }
 const statuses = [
   { value: "all", label: "الكل" },
-  { value: "draft", label: "مسودة" },
-  { value: "approved", label: "معتمد" },
-  { value: "amended", label: "معدّل" },
+  { value: "mastered", label: "حافظ متقن" },
+  { value: "retry", label: "المرة القادمة ان شاء الله" },
 ] as const;
 const arabicMonths = [
   "جانفي",
@@ -68,16 +66,6 @@ export const EvaluationArchive = memo(function EvaluationArchive({
   const linkedChildren = useMemo(
     () => q.students.filter((student) => linkedStudentIds.has(student.id)),
     [q.students, linkedStudentIds],
-  );
-  const children = useMemo(
-    () => [
-      {
-        value: "all",
-        label: parent ? "جميع أبنائي" : "جميع التلاميذ المتاحين",
-      },
-      ...linkedChildren.map((s) => ({ value: s.id, label: s.full_name })),
-    ],
-    [linkedChildren, parent],
   );
   const monthOptions = useMemo(() => {
     const months = Array.from(
@@ -192,6 +180,35 @@ export const EvaluationArchive = memo(function EvaluationArchive({
                     </Pressable>
                   ))}
                 </View>
+                <Copy bold>حالة الاختبار</Copy>
+                <View style={styles.filterRail}>
+                  {statuses.map((choice) => (
+                    <Pressable
+                      key={choice.value}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: f.status === choice.value }}
+                      onPress={() => {
+                        f.setStatus(choice.value);
+                        setPage(0);
+                      }}
+                      style={[
+                        styles.chip,
+                        f.status === choice.value ? styles.selected : null,
+                      ]}
+                    >
+                      <Copy
+                        bold
+                        color={
+                          f.status === choice.value
+                            ? t.colors.surface
+                            : t.colors.brown
+                        }
+                      >
+                        {choice.label}
+                      </Copy>
+                    </Pressable>
+                  ))}
+                </View>
               </>
             ) : (
               <>
@@ -201,15 +218,6 @@ export const EvaluationArchive = memo(function EvaluationArchive({
                   value={f.search}
                   onChangeText={(value) => {
                     f.setSearch(value);
-                    setPage(0);
-                  }}
-                />
-                <ChoicePicker
-                  label="التلميذ"
-                  value={f.studentId}
-                  choices={children}
-                  onChange={(value) => {
-                    f.setStudentId(value);
                     setPage(0);
                   }}
                 />
@@ -330,19 +338,32 @@ export const EvaluationArchive = memo(function EvaluationArchive({
                   "تلميذ المؤسسة"}
               </Copy>
               {!parent ? (
+                item.memorization_status ? (
+                  <Copy
+                    bold
+                    color={
+                      item.memorization_status === "mastered"
+                        ? t.colors.success
+                        : t.colors.danger
+                    }
+                  >
+                    {item.memorization_status === "mastered"
+                      ? "حافظ متقن"
+                      : "المرة القادمة ان شاء الله"}
+                  </Copy>
+                ) : null
+              ) : item.memorization_status ? (
                 <Copy
                   bold
                   color={
-                    item.status === "draft"
-                      ? t.colors.primary
-                      : t.colors.success
+                    item.memorization_status === "mastered"
+                      ? t.colors.success
+                      : t.colors.danger
                   }
                 >
-                  {item.status === "draft"
-                    ? "مسودة"
-                    : item.status === "amended"
-                      ? "معدّل"
-                      : "معتمد"}
+                  {item.memorization_status === "mastered"
+                    ? "حافظ متقن"
+                    : "المرة القادمة ان شاء الله"}
                 </Copy>
               ) : null}
             </View>

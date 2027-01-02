@@ -1,12 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  LayoutAnimation,
-  Platform,
   Pressable,
-  type ScrollViewInstance,
   StyleSheet,
-  UIManager,
   View,
+  FlatList,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { Screen } from "@/components/layout/Screen";
@@ -14,62 +11,24 @@ import {
   Copy,
   Button,
   Card,
-  Field,
   Section,
-  ErrorBox,
 } from "@/components/ui/Primitives";
 import { useQuran } from "@/hooks/useQuran";
 import {
-  addGroup,
   archiveGroup,
-  listSurahs,
   type Group,
-  type SurahOption,
-  updateGroup,
 } from "@/services/quranService";
 import { theme as t } from "@/constants/theme";
 import { useAlert } from "@/shared/feedback";
+import { GroupEditor } from "@/features/groups/GroupEditor";
 
 export function GroupsScreen() {
   const q = useQuran();
   const { showAlert } = useAlert();
-  const scrollRef = useRef<ScrollViewInstance>(null);
   const admin = q.membership?.role === "imam";
-  const guardian = q.membership?.role === "guardian";
-  const [search, setSearch] = useState("");
+  const [groupFilter, setGroupFilter] = useState<string | null>(null);
   const [studentFilter, setStudentFilter] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [selectedSurahs, setSelectedSurahs] = useState<number[]>([]);
-  const [surahs, setSurahs] = useState<SurahOption[]>([]);
-  const [surahsOpen, setSurahsOpen] = useState(false);
-  const [surahError, setSurahError] = useState("");
-
-  useEffect(() => {
-    if (!admin) return;
-    void listSurahs()
-      .then(setSurahs)
-      .catch((error) =>
-        setSurahError(
-          error instanceof Error ? error.message : "تعذر تحميل السور",
-        ),
-      );
-  }, [admin]);
-
-  function resetForm() {
-    setEditing(null);
-    setName("");
-    setSelectedSurahs([]);
-    setSurahsOpen(false);
-  }
-
-  function editGroup(group: Group) {
-    setEditing(group.id);
-    setName(group.name);
-    setSelectedSurahs(group.selected_surah_numbers ?? []);
-    setSurahsOpen(false);
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
-  }
+  const [editor, setEditor] = useState<Group | "new" | null>(null);
 
   function confirmArchive(group: Group) {
     showAlert(
@@ -86,20 +45,6 @@ export function GroupsScreen() {
     );
   }
 
-  function toggleSurahs() {
-    if (Platform.OS === "android")
-      UIManager.setLayoutAnimationEnabledExperimental?.(true);
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setSurahsOpen((value) => !value);
-  }
-
-  function toggleSurah(number: number) {
-    setSelectedSurahs((current) =>
-      current.includes(number)
-        ? current.filter((value) => value !== number)
-        : [...current, number],
-    );
-  }
   const visibleGroups = useMemo(
     () =>
       q.groups.filter((group) => {
@@ -109,19 +54,25 @@ export function GroupsScreen() {
         const matchesStudent =
           !studentFilter ||
           groupStudents.some((student) => student.id === studentFilter);
+        const matchesGroup = !groupFilter || group.id === groupFilter;
         return (
-          matchesStudent &&
-          group.name
-            .toLocaleLowerCase()
-            .includes(search.trim().toLocaleLowerCase())
+          matchesGroup && matchesStudent
         );
       }),
-    [q.groups, q.students, search, studentFilter],
+    [q.groups, q.students, groupFilter, studentFilter],
   );
+
+  if (editor) {
+    return (
+      <GroupEditor
+        group={editor === "new" ? null : editor}
+        onBack={() => setEditor(null)}
+      />
+    );
+  }
 
   return (
     <Screen
-      scrollRef={scrollRef}
       title="الحلقات"
       subtitle={
         admin
@@ -130,126 +81,93 @@ export function GroupsScreen() {
       }
     >
       {admin ? (
-        <>
-          <Section title={editing ? "تعديل الحلقة" : "إضافة حلقة جديدة"} />
-          <Card>
-            <Field label="اسم الحلقة" value={name} onChangeText={setName} />
-            <Pressable onPress={toggleSurahs} style={styles.surahToggle}>
-              <View style={styles.flex}>
-                <Copy bold>السور التي ستتعلمها الحلقة</Copy>
-                <Copy size={13} color={t.colors.subtle}>
-                  {selectedSurahs.length
-                    ? `${selectedSurahs.length} سور محددة`
-                    : "اضغط لفتح قائمة السور"}
-                </Copy>
-              </View>
-              <Feather
-                name={surahsOpen ? "chevron-up" : "chevron-down"}
-                size={21}
-                color={t.colors.primary}
-              />
-            </Pressable>
-            {surahsOpen ? (
-              <>
-                <ErrorBox message={surahError} />
-                {!surahs.length && !surahError ? (
-                  <Copy color={t.colors.subtle}>
-                    لا توجد سور محمّلة بعد. استورد مصحف قالون المعتمد أولًا من
-                    قسم التقييم.
-                  </Copy>
-                ) : null}
-                <View style={styles.surahGrid}>
-                  {surahs.map((surah) => (
-                    <Pressable
-                      key={surah.number}
-                      onPress={() => toggleSurah(surah.number)}
-                      style={[
-                        styles.surah,
-                        selectedSurahs.includes(surah.number)
-                          ? styles.surahActive
-                          : null,
-                      ]}
-                    >
-                      <Copy
-                        color={
-                          selectedSurahs.includes(surah.number)
-                            ? t.colors.surface
-                            : t.colors.brown
-                        }
-                      >
-                        {surah.number}. {surah.name}
-                      </Copy>
-                    </Pressable>
-                  ))}
-                </View>
-              </>
-            ) : null}
-            <Button
-              label={editing ? "حفظ تعديل الحلقة" : "إضافة الحلقة"}
-              loading={q.busy}
-              disabled={
-                !name.trim() || (!editing && !selectedSurahs.length)
-              }
-              onPress={() =>
-                void q.run(async () => {
-                  if (editing) await updateGroup(editing, name, selectedSurahs);
-                  else await addGroup(q.institution!.id, name, selectedSurahs);
-                  resetForm();
-                })
-              }
-            />
-            {editing ? (
-              <Button
-                label="إلغاء التعديل"
-                tone="secondary"
-                onPress={resetForm}
-              />
-            ) : null}
-          </Card>
-        </>
-      ) : null}
-      {!guardian ? (
-        <Field
-          label="البحث في الحلقات"
-          placeholder="اسم الحلقة"
-          value={search}
-          onChangeText={setSearch}
-        />
-      ) : null}
-      {q.students.length ? (
-        <View style={styles.filters}>
+        <View style={styles.topActions}>
           <Pressable
-            onPress={() => setStudentFilter(null)}
-            style={[styles.filter, !studentFilter ? styles.filterActive : null]}
+            accessibilityRole="button"
+            accessibilityLabel="إضافة حلقة جديدة"
+            onPress={() => setEditor("new")}
+            style={({ pressed }) => [
+              styles.addButton,
+              { opacity: pressed ? 0.72 : 1 },
+            ]}
           >
-            <Copy color={!studentFilter ? t.colors.surface : t.colors.brown}>
-              كل الأبناء
+            <Feather name="plus" size={18} color={t.colors.surface} />
+            <Copy bold size={14} color={t.colors.surface}>
+              إضافة حلقة جديدة
             </Copy>
           </Pressable>
-          {q.students
-            .filter((student) => !student.archived)
-            .map((student) => (
-              <Pressable
-                key={student.id}
-                onPress={() => setStudentFilter(student.id)}
-                style={[
-                  styles.filter,
-                  studentFilter === student.id ? styles.filterActive : null,
-                ]}
-              >
-                <Copy
-                  color={
-                    studentFilter === student.id
-                      ? t.colors.surface
-                      : t.colors.brown
-                  }
-                >
-                  {student.full_name}
-                </Copy>
-              </Pressable>
-            ))}
         </View>
       ) : null}
+      <View style={styles.filterContainer}>
+        <Card>
+          <View style={styles.filterHeader}>
+            <Feather name="sliders" size={20} color={t.colors.primary} />
+            <Copy bold size={18}>تصفية الحلقات</Copy>
+          </View>
+          {q.groups.length ? (
+            <View style={styles.filterBlock}>
+              <Copy bold color={t.colors.brown}>الحلقات</Copy>
+              <FlatList
+                horizontal
+                data={[{ id: "all", name: "كل الحلقات" }, ...q.groups]}
+                keyExtractor={(item) => item.id}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterRail}
+                renderItem={({ item }) => {
+                  const active =
+                    item.id === "all" ? !groupFilter : groupFilter === item.id;
+                  return (
+                    <Pressable
+                      onPress={() =>
+                        setGroupFilter(item.id === "all" ? null : item.id)
+                      }
+                      style={[
+                        styles.filterChip,
+                        active ? styles.filterActive : null,
+                      ]}
+                    >
+                      <Copy bold color={active ? t.colors.surface : t.colors.brown}>
+                        {item.name}
+                      </Copy>
+                    </Pressable>
+                  );
+                }}
+              />
+            </View>
+          ) : null}
+          {q.students.length ? (
+            <View style={styles.filterBlock}>
+              <Copy bold color={t.colors.brown}>اسم التلميذ</Copy>
+              <FlatList
+                horizontal
+                data={[{ id: "all", full_name: "كل التلاميذ" }, ...q.students.filter((student) => !student.archived)]}
+                keyExtractor={(item) => item.id}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterRail}
+                renderItem={({ item }) => {
+                  const active =
+                    item.id === "all" ? !studentFilter : studentFilter === item.id;
+                  return (
+                    <Pressable
+                      onPress={() =>
+                        setStudentFilter(item.id === "all" ? null : item.id)
+                      }
+                      style={[
+                        styles.filterChip,
+                        active ? styles.filterActive : null,
+                      ]}
+                    >
+                      <Copy bold color={active ? t.colors.surface : t.colors.brown}>
+                        {item.full_name}
+                      </Copy>
+                    </Pressable>
+                  );
+                }}
+              />
+            </View>
+          ) : null}
+        </Card>
+      </View>
       <Section title="الحلقات" aside={`${visibleGroups.length} حلقات`} />
       {visibleGroups.length ? (
         visibleGroups.map((group) => (
@@ -268,7 +186,7 @@ export function GroupsScreen() {
               .map((student) => student.full_name)}
             admin={admin}
             busy={q.busy}
-            onEdit={() => editGroup(group)}
+            onEdit={() => setEditor(group)}
             onArchive={() => confirmArchive(group)}
           />
         ))
@@ -342,6 +260,24 @@ function GroupCard({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  topActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginBottom: t.spacing.sm,
+  },
+  addButton: {
+    minHeight: 42,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: t.radius.pill,
+    backgroundColor: t.colors.primary,
+  },
+  filterContainer: {
+    marginBottom: t.spacing.sm,
+  },
   groupRow: { flexDirection: "row-reverse", alignItems: "center", gap: 12 },
   menuIcon: {
     width: 48,
@@ -352,42 +288,27 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   actions: { flexDirection: "row-reverse", gap: 8, marginTop: 14 },
-  surahToggle: {
-    minHeight: 64,
-    marginTop: 14,
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: t.colors.primarySoft,
+  filterHeader: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 12,
-  },
-  surahGrid: {
-    flexDirection: "row-reverse",
-    flexWrap: "wrap",
     gap: 8,
-    marginTop: 12,
   },
-  surah: {
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: t.colors.muted,
+  filterBlock: {
+    gap: 8,
   },
-  surahActive: { backgroundColor: t.colors.primary },
-  filters: {
+  filterRail: {
     flexDirection: "row-reverse",
-    flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 10,
+    gap: 8,
+    paddingVertical: 2,
   },
-  filter: {
-    minHeight: 42,
-    paddingHorizontal: 14,
-    borderRadius: 21,
+  filterChip: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
     backgroundColor: t.colors.muted,
     justifyContent: "center",
-    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: t.colors.border,
   },
   filterActive: { backgroundColor: t.colors.primary },
 });

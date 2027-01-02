@@ -152,38 +152,15 @@ export function DashboardScreen() {
               icon="calendar"
             />
           </View>
-          <Button
-            label={parent ? "سجل حضور الأبناء" : "تسجيل حضور الحصة"}
-            icon="check-square"
-            onPress={() => router.push("/(tabs)/attendance")}
-          />
+          {parent ? (
+            <Button
+              label="سجل حضور الأبناء"
+              icon="check-square"
+              onPress={() => router.push("/(tabs)/attendance")}
+            />
+          ) : null}
         </>
       )}
-      {admin ? (
-        <>
-          <Section title="لوحة إدارة الإمام" aside="إدارة المؤسسة" />
-          <Card>
-            <Copy bold size={21}>
-              إدارة الحلقة والتلاميذ
-            </Copy>
-            <Copy color={t.colors.subtle}>
-              أضف تلميذًا جديدًا، راجع بيانات الأولياء، أو أنشئ حلقة من إعدادات
-              المؤسسة.
-            </Copy>
-            <Button
-              label="إضافة تلميذ"
-              icon="user-plus"
-              onPress={() => router.push("/(tabs)/students")}
-            />
-            <Button
-              label="إدارة الحلقات"
-              icon="grid"
-              tone="secondary"
-              onPress={() => router.push("/groups" as Href)}
-            />
-          </Card>
-        </>
-      ) : null}
       <Section title="موعدنا في الحلقة" aside="البرنامج الأسبوعي" />
       <Card>
         <View style={styles.scheduleHead}>
@@ -208,12 +185,46 @@ export function DashboardScreen() {
           ))}
         </View>
       </Card>
-      <Card>
-        <Copy bold size={22}>
-          {parent ? "تقييمات الأبناء المعتمدة" : "تقييم القرآن برواية قالون"}
-        </Copy>
-        {parent ? (
-          approvedEvaluations.length ? (
+      {admin ? (
+        <>
+          <Section title="لوحة إدارة الإمام" aside="إدارة المؤسسة" />
+          <Card>
+            <Copy bold size={21}>
+              إدارة الحلقة والتلاميذ
+            </Copy>
+            <Copy color={t.colors.subtle}>
+              أضف تلميذًا جديدًا، راجع بيانات الأولياء، أو أنشئ حلقة من إعدادات
+              المؤسسة.
+            </Copy>
+            <Button
+              label="إضافة تلميذ"
+              icon="user-plus"
+              onPress={() => router.push("/(tabs)/students")}
+            />
+            <Button
+              label="تسجيل حضور الحصة"
+              icon="check-square"
+              onPress={() => router.push("/(tabs)/attendance")}
+            />
+            <Button
+              label="إدارة الحلقات"
+              icon="grid"
+              tone="secondary"
+              onPress={() => router.push("/groups" as Href)}
+            />
+            <Button
+              label="فتح التقييم والأرشيف"
+              tone="secondary"
+              icon="book-open"
+              onPress={() => router.push("/evaluation")}
+            />
+          </Card>
+        </>
+      ) : null}
+      {parent ? (
+        <Card>
+          <Copy bold size={22}>تقييمات الأبناء المعتمدة</Copy>
+          {approvedEvaluations.length ? (
             <View style={styles.results}>
               {approvedEvaluations.map((record) => (
                 <View key={record.id} style={styles.result}>
@@ -241,21 +252,25 @@ export function DashboardScreen() {
             <Copy color={t.colors.subtle}>
               لا توجد نتائج معتمدة لأبنائك بعد.
             </Copy>
-          )
-        ) : (
-          <Copy color={t.colors.subtle}>
-            {q.institution?.mushaf_edition_id
-              ? "مصحف Quranpedia رقم 7؛ كل تنبيه 0.25 وكل خطأ 0.50، ومعدل التجويد مستقل."
-              : "مصحف Quranpedia رقم 7 وخطه المحدد بانتظار الاستيراد من الإمام الرئيسي."}
-          </Copy>
-        )}
-        <Button
-          label={parent ? "عرض كل النتائج المعتمدة" : "فتح التقييم والأرشيف"}
-          tone="secondary"
-          icon="book-open"
-          onPress={() => router.push("/evaluation")}
-        />
-      </Card>
+          )}
+          <Button
+            label="عرض كل النتائج المعتمدة"
+            tone="secondary"
+            icon="book-open"
+            onPress={() => router.push("/evaluation")}
+          />
+        </Card>
+      ) : q.membership?.role === "assistant" ? (
+        <Card>
+          <Copy bold size={22}>التقييم والأرشيف</Copy>
+          <Button
+            label="فتح التقييم والأرشيف"
+            tone="secondary"
+            icon="book-open"
+            onPress={() => router.push("/evaluation")}
+          />
+        </Card>
+      ) : null}
       <View style={styles.info}>
         <Feather name="shield" color={t.colors.subtle} size={17} />
         <Copy color={t.colors.subtle} size={13} style={styles.flex}>
